@@ -18,6 +18,7 @@ médias, classements) est marqué **« prévu »** (classes grisées dans le dia
 
 ## Voir les diagrammes
 
+- **Sans rien installer** : chaque `.puml` a son image `.png` à côté (générée avec PlantUML 1.2026.10).
 - **IntelliJ IDEA** : extension « PlantUML Integration » → ouvrir un `.puml`, l'aperçu s'affiche à droite.
 - **VS Code** : extension « PlantUML » (jebbs) → `Alt+D` pour l'aperçu.
 - Les deux extensions ont besoin d'un **JDK** (celui du projet suffit).
