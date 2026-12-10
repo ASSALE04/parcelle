@@ -54,13 +54,13 @@ UC8 ..> UC6 : <<include>>
 UC9 ..> UC6 : <<include>>
 UC14 ..> UC6 : <<include>>
 
-note right of A
+note as NoteAdmin
   Seul compte de l'application (rôle ADMIN).
   Le premier est créé au démarrage
   s'il n'en existe aucun.
 end note
 
-note bottom of UC12
+note as NoteAvis
   Sans compte : un jeton anonyme en cookie
   limite à un avis par navigateur
   et par couple plat-cuvée.

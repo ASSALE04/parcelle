@@ -49,8 +49,7 @@ end fork
 
 |Système|
 :Deux requêtes paramétrées (résultats, total)
-sur la vue
-matérialisée mv_recherche
+sur la vue matérialisée mv_recherche
 (zones, texte, millésime, prix, couleur);
 :Renvoie le panneau : nombre de vins,
 résultats par 30, zones du périmètre
