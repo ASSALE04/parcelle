@@ -1,0 +1,68 @@
+@startuml 06-deploiement
+!pragma layout smetana
+title Parcelle — Diagramme de déploiement et de composants
+
+node "Navigateur" as nav {
+  artifact "Pages et fragments\nThymeleaf (HTML + CSS)" as pages
+  artifact "htmx.min.js\n(webjar)" as htmx
+  artifact "carte.js\n(MapLibre GL, webjar)" as carte
+}
+
+cloud "Géoplateforme IGN" as ign {
+  artifact "Ortho-photos\n(tuiles raster)" as ortho
+}
+
+node "Poste de développement" as poste {
+
+  node "Application Spring Boot 4 — Java 21\n(Tomcat intégré, port 8080)" as app {
+    component "web\n(contrôleurs Spring MVC :\nCarte, Recherche, Accords,\nAdmin, Connexion)" as web
+    component "geo\n(arbre des zones,\nAPI GeoJSON)" as geo
+    component "catalogue\n(cuvées, prix)" as catalogue
+    component "parcelle\n(fiche parcelle)" as parcelle
+    component "recherche\n(critères, périmètre)" as recherche
+    component "accords\n(Sommelier, critères,\navis)" as accords
+    component "admin\n(service transactionnel,\nverrou optimiste)" as admin
+    component "securite\n(Spring Security :\nformulaire, BCrypt, CSRF)" as secu
+    component "Flyway\n(migrations V1…V12)" as flyway
+  }
+
+  node "Docker" as docker {
+    database "parcelle-db\nPostgreSQL 17 + PostGIS 3.5\n(unaccent, pg_trgm)" as db
+  }
+}
+
+pages --> web : HTTP — page entière\nou fragment (HX-Request)
+carte --> geo : HTTP — GeoJSON\n/api/zones/…
+carte --> ortho : HTTPS (vue parcelles)
+
+web ..> secu
+web --> geo
+web --> catalogue
+web --> parcelle
+web --> recherche
+web --> accords
+web --> admin
+recherche --> geo
+admin ..> recherche : rafraîchit mv_recherche\naprès commit
+
+geo --> db : JDBC (JdbcClient)
+catalogue --> db : JDBC
+parcelle --> db : JDBC
+recherche --> db : JDBC
+accords --> db : JDBC
+admin --> db : JDBC
+secu --> db : JDBC (comptes)
+flyway --> db : schéma au démarrage
+
+note bottom of db
+  Volume Docker « db-data » : les données survivent
+  à l'arrêt. Chargement initial des données ouvertes
+  (INAO, cadastre Etalab) : donnees/importer.ps1.
+end note
+
+note right of app
+  Pas de JPA : requêtes SQL écrites à la main
+  (JdbcClient), records Java pour les lignes.
+  Tests : Testcontainers lance une base PostGIS jetable.
+end note
+@enduml

@@ -1,0 +1,25 @@
+# Environnement de développement de Parcelle
+# Lancer :   docker compose up -d
+# Arrêter :  docker compose down        (les données sont conservées dans les volumes)
+# Tout effacer : docker compose down -v
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    container_name: parcelle-db
+    environment:
+      POSTGRES_DB: parcelle
+      POSTGRES_USER: parcelle
+      POSTGRES_PASSWORD: parcelle_dev   # mot de passe de développement local uniquement
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parcelle -d parcelle"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-data:

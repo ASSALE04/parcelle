@@ -1,0 +1,48 @@
+@startuml 03-sequence-clic-parcelle
+title Parcelle — Séquence : clic sur une parcelle (étape ii)
+autonumber
+skinparam sequenceMessageAlign left
+
+actor Visiteur
+participant "carte.js\n(MapLibre GL)" as Carte
+participant "HTMX" as Htmx
+participant "CarteController\n(Spring MVC)" as Ctrl
+participant "ParcelleDao\n(JdbcClient)" as PDao
+participant "ZoneDao\n(JdbcClient)" as ZDao
+database "PostgreSQL\n+ PostGIS" as DB
+participant "Thymeleaf" as Tpl
+
+Visiteur -> Carte : clic sur la carte
+Carte -> Carte : queryRenderedFeatures(point,\n['parcelles-remplissage'])\n→ id de la parcelle
+Carte -> Htmx : htmx.ajax('GET', '/parcelles/{id}',\n{target: '#panneau', swap: 'outerHTML'})
+Htmx -> Ctrl : GET /parcelles/{id}\nen-tête HX-Request: true
+
+Ctrl -> PDao : fiche(id)
+PDao -> DB : SELECT parcelle, terroir,\nappellations (parcelle_appellation),\nexploitants en cours (exploitation ⨝ domaine),\ncuvées issues de la parcelle\n(composition_cuvee ⨝ cuvee ⨝ mv_recherche)
+DB --> PDao : lignes
+PDao --> Ctrl : Optional<FicheParcelle> (record)
+
+alt parcelle inconnue
+  Ctrl --> Htmx : 404
+else parcelle trouvée
+  Ctrl -> ZDao : zoneDeLaParcelle(id)
+  ZDao -> DB : zone de son terroir,\nsinon de sa plus petite appellation
+  DB --> ZDao
+  ZDao --> Ctrl : Zone + fil d'Ariane
+  Ctrl -> Tpl : "carte :: panneau"\n(fiche, data-selection = id,\ndata-parcelles = couche GeoJSON)
+  Tpl --> Ctrl : fragment HTML
+  Ctrl --> Htmx : 200 — le panneau seul
+end
+
+Htmx -> Htmx : remplace #panneau
+Carte -> Carte : history.pushState(/parcelles/{id})
+Htmx -> Carte : événement htmx:afterSettle
+Carte -> Carte : synchroniser() : lit les data-*\ndu panneau, recharge la couche\nsi elle a changé, met la parcelle\nen évidence (setFeatureState)
+Carte --> Visiteur : fiche de la parcelle\n+ parcelle surlignée
+
+note over Htmx, Ctrl
+  La même URL ouverte directement (sans HX-Request)
+  renvoie la page entière : chaque étape a son adresse,
+  partageable et restaurée par le bouton « Précédent ».
+end note
+@enduml

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Parcelle — explorer les vins de France</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300;1,9..144,400&amp;family=Instrument+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F0D0C}
+a{color:#EDE6DD;text-decoration:none}a:hover{color:#D9B98A}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #D9B98A;outline-offset:3px}
+.rg{cursor:pointer;transition:fill .25s ease}
+.rg:hover{fill:#5A2430}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0F0D0C; color: #EDE6DD; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+
+<header style="border-bottom: 1px solid #2A2422">
+<div style="max-width: 1360px; margin: 0 auto; padding: 20px 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px 40px">
+<a href="#" style="display: flex; align-items: baseline; gap: 10px">
+<span style="font-family: 'Fraunces', serif; font-size: 26px; font-weight: 500; letter-spacing: -0.01em">Parcelle</span>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #A39689; letter-spacing: 0.08em">FR · VINS</span>
+</a>
+<nav aria-label="Navigation principale" style="display: flex; flex-wrap: wrap; gap: 4px 28px; flex: 1 1 auto">
+<a href="#explorer" style="padding: 12px 0; border-bottom: 1px solid #EDE6DD">Explorer</a>
+<a href="#" style="padding: 12px 0; color: #A39689">Rechercher</a>
+<a href="#accords" style="padding: 12px 0; color: #A39689">Accords</a>
+<a href="#" style="padding: 12px 0; color: #A39689">Producteurs</a>
+</nav>
+<div style="display: flex; gap: 12px; align-items: center">
+<button aria-label="Rechercher un cru" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #3A322F; background: transparent; color: #EDE6DD; display: grid; place-items: center">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+</button>
+<a href="#" style="height: 44px; padding: 0 20px; border-radius: 22px; background: #EDE6DD; color: #0F0D0C; display: flex; align-items: center; font-weight: 500">Se connecter</a>
+</div>
+</div>
+</header>
+
+<main id="explorer" style="max-width: 1360px; margin: 0 auto; padding: 64px 40px 0">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 32px">
+<div style="flex: 1 1 560px; min-width: 0">
+<p style="margin: 0 0 20px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #A39689">01 — EXPLORER</p>
+<h1 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 300; font-size: clamp(48px, 7vw, 104px); line-height: 0.95; letter-spacing: -0.035em">Le vin se lit<br><em style="font-weight: 300; color: #D9B98A">sur une carte.</em></h1>
+</div>
+<p style="flex: 0 1 380px; margin: 0; color: #A39689; font-size: 16px; line-height: 1.6">Choisissez une région, descendez jusqu'à la parcelle, écoutez le chai. Millésimes, prix et accords, sans jamais quitter la carte.</p>
+</div>
+
+<div style="margin-top: 56px; display: flex; flex-wrap: wrap; gap: 0; border-top: 1px solid #2A2422">
+
+<div style="flex: 999 1 560px; min-width: 0; padding: 32px 40px 40px 0; border-right: 1px solid #2A2422; box-sizing: border-box">
+<div style="display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #A39689; letter-spacing: 0.06em">
+<span>FRANCE <span style="color: #5E544D">/</span> <span style="color: #EDE6DD">{{reg.upper}}</span></span>
+<span>{{reg.idx}} / 10</span>
+</div>
+<svg viewBox="0 0 500 490" role="img" aria-label="Carte des régions viticoles de France" style="width: 100%; max-width: 620px; height: auto; display: block; margin: 16px auto 0">
+<path d="M240 30 L255 20 L330 60 L370 75 L420 95 L440 110 L430 200 L420 215 L395 250 L380 275 L400 310 L410 360 L430 395 L380 420 L340 425 L300 420 L260 440 L240 470 L180 455 L120 445 L100 430 L115 360 L120 300 L95 260 L80 230 L60 215 L20 195 L10 175 L40 160 L90 165 L125 150 L130 110 L160 135 L200 120 L230 85 Z" fill="#1A1615" stroke="#3A322F" stroke-width="1"></path>
+<polygon class="rg" points="300,95 350,90 362,140 322,166 288,140" fill="{{f.champagne}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.champagne}}"></polygon>
+<polygon class="rg" points="419,114 438,114 429,196 410,190" fill="{{f.alsace}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.alsace}}"></polygon>
+<polygon class="rg" points="310,184 352,178 362,250 330,264 304,230" fill="{{f.bourgogne}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.bourgogne}}"></polygon>
+<polygon class="rg" points="324,268 352,262 350,296 327,299" fill="{{f.beaujolais}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.beaujolais}}"></polygon>
+<polygon class="rg" points="330,305 362,300 372,380 346,394 328,350" fill="{{f.rhone}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.rhone}}"></polygon>
+<polygon class="rg" points="366,386 420,378 422,404 370,414" fill="{{f.provence}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.provence}}"></polygon>
+<polygon class="rg" points="240,394 330,386 332,414 262,440 234,430" fill="{{f.languedoc}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.languedoc}}"></polygon>
+<polygon class="rg" points="140,360 222,350 238,398 180,440 130,425" fill="{{f.sudouest}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.sudouest}}"></polygon>
+<polygon class="rg" points="115,290 170,288 176,345 132,355 112,330" fill="{{f.bordeaux}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.bordeaux}}"></polygon>
+<polygon class="rg" points="82,226 150,214 250,208 256,246 150,256 92,246" fill="{{f.loire}}" stroke="#0F0D0C" stroke-width="1.5" onClick="{{p.loire}}"></polygon>
+<circle cx="238" cy="128" r="3" fill="#A39689"></circle>
+<text x="246" y="131" font-family="IBM Plex Mono" font-size="9" fill="#A39689" pointer-events="none">PARIS</text>
+<g font-family="IBM Plex Mono" font-size="8.5" letter-spacing="0.6" pointer-events="none">
+<text x="304" y="128" fill="{{l.champagne}}">CHAMPAGNE</text>
+<text x="444" y="158" fill="{{l.alsace}}">ALSACE</text>
+<text x="308" y="222" fill="{{l.bourgogne}}">BOURGOGNE</text>
+<text x="358" y="286" fill="{{l.beaujolais}}">BEAUJOLAIS</text>
+<text x="378" y="345" fill="{{l.rhone}}">RHÔNE</text>
+<text x="428" y="398" fill="{{l.provence}}">PROVENCE</text>
+<text x="252" y="412" fill="{{l.languedoc}}">LANGUEDOC</text>
+<text x="150" y="398" fill="{{l.sudouest}}">SUD-OUEST</text>
+<text x="118" y="322" fill="{{l.bordeaux}}">BORDEAUX</text>
+<text x="132" y="236" fill="{{l.loire}}">LOIRE</text>
+</g>
+</svg>
+<div role="group" aria-label="Choisir une région" style="margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{regions}}" as="r" hint-placeholder-count="10">
+<button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid {{r.border}}; background: {{r.bg}}; color: {{r.fg}}; font-size: 13px">{{r.name}}</button>
+</sc-for>
+</div>
+</div>
+
+<aside aria-label="Région sélectionnée" style="flex: 1 1 460px; min-width: 0; padding: 32px 0 40px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+<div>
+<p style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.06em; color: #D9B98A">{{reg.cep}}</p>
+<h2 style="margin: 8px 0 0; font-family: 'Fraunces', serif; font-weight: 300; font-size: 64px; line-height: 1; letter-spacing: -0.03em">{{reg.name}}</h2>
+</div>
+
+<div>
+<p style="margin: 0 0 12px; font-size: 13px; color: #A39689">Sous-régions <span style="color: #5E544D">·</span> {{subCount}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{subs}}" as="s" hint-placeholder-count="4">
+<button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid {{s.border}}; background: {{s.bg}}; color: {{s.fg}}; font-size: 13px; display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: {{s.dot}}"></span>{{s.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<div>
+<div style="display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #A39689; padding-bottom: 10px; border-bottom: 1px solid #2A2422">
+<span>CRU</span><span>À PARTIR DE</span>
+</div>
+<sc-for list="{{crus}}" as="c" hint-placeholder-count="3">
+<a href="#" style="display: flex; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid #2A2422">
+<div style="flex: 1 1 auto; min-width: 0">
+<div style="font-family: 'Fraunces', serif; font-size: 21px; line-height: 1.2">{{c.name}}</div>
+<div style="margin-top: 4px; font-size: 13px; color: #A39689">{{c.style}} <span style="color: #5E544D">·</span> <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px">{{c.years}}</span></div>
+</div>
+<div style="font-family: 'IBM Plex Mono', monospace; font-size: 17px; color: #D9B98A; white-space: nowrap">{{c.price}}</div>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A39689" stroke-width="1.6" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+</a>
+</sc-for>
+<p style="margin: 10px 0 0; font-size: 12px; color: #7D7168">Prix indicatifs — données de démonstration.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<button style="flex: 1 1 160px; min-height: 64px; padding: 12px 16px; border-radius: 12px; border: 1px solid #3A322F; background: #1A1615; color: #EDE6DD; display: flex; align-items: center; gap: 14px; text-align: left">
+<span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #B8324A; display: grid; place-items: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M7 4l13 8-13 8z"></path></svg></span>
+<span><span style="display: block; font-size: 14px">Promenade dans les vignes</span><span style="font-size: 12px; color: #A39689">Vidéo</span></span>
+</button>
+<button style="flex: 1 1 160px; min-height: 64px; padding: 12px 16px; border-radius: 12px; border: 1px solid #3A322F; background: #1A1615; color: #EDE6DD; display: flex; align-items: center; gap: 14px; text-align: left">
+<span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; border: 1px solid #D9B98A; display: grid; place-items: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D9B98A" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"></path></svg></span>
+<span><span style="display: block; font-size: 14px">Ambiance du chai</span><span style="font-size: 12px; color: #A39689">Son</span></span>
+</button>
+</div>
+</aside>
+</div>
+</main>
+
+<section id="accords" style="margin-top: 96px; background: #EDE6DD; color: #1A1615">
+<div style="max-width: 1360px; margin: 0 auto; padding: 80px 40px; display: flex; flex-wrap: wrap; gap: 56px">
+<div style="flex: 1 1 380px; min-width: 0">
+<p style="margin: 0 0 20px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.12em; color: #6B5F57">02 — ACCORDER</p>
+<h2 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 300; font-size: 56px; line-height: 1; letter-spacing: -0.03em">Qu'y a-t-il<br><em>dans l'assiette ?</em></h2>
+<p style="margin: 20px 0 32px; max-width: 420px; color: #5A4F48; font-size: 16px; line-height: 1.6">Le moteur croise le profil du plat et celui de chaque vin — tanins, acidité, sucre, corps — et explique son choix.</p>
+<div role="group" aria-label="Choisir un plat" style="display: flex; flex-direction: column; border-top: 1px solid #CFC5B8">
+<sc-for list="{{plats}}" as="pl" hint-placeholder-count="4">
+<button onClick="{{pl.pick}}" aria-pressed="{{pl.on}}" style="min-height: 60px; padding: 0 4px; border: 0; border-bottom: 1px solid #CFC5B8; background: transparent; color: {{pl.fg}}; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left">
+<span style="font-family: 'Fraunces', serif; font-size: 24px">{{pl.label}}</span>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #6B5F57">{{pl.tag}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px">
+<p style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.08em; color: #6B5F57">RECOMMANDÉ POUR · {{platUpper}}</p>
+<p style="margin: 0; font-size: 13px; color: #6B5F57">Score de compatibilité</p>
+</div>
+<sc-for list="{{recos}}" as="v" hint-placeholder-count="3">
+<article style="display: flex; gap: 28px; padding: 28px; border-radius: 16px; background: {{v.bg}}; color: {{v.fg}}">
+<div style="font-family: 'Fraunces', serif; font-style: italic; font-weight: 300; font-size: 72px; line-height: 0.8; width: 48px; flex: none">{{v.rank}}</div>
+<div style="flex: 1 1 auto; min-width: 0">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap">
+<h3 style="margin: 0; font-family: 'Fraunces', serif; font-weight: 400; font-size: 28px; line-height: 1.1">{{v.name}}</h3>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 22px">{{v.score}}</span>
+</div>
+<p style="margin: 4px 0 16px; font-size: 13px; opacity: 0.75">{{v.region}}</p>
+<div aria-hidden="true" style="height: 4px; border-radius: 2px; background: {{v.track}}"><div style="height: 4px; border-radius: 2px; background: {{v.bar}}; width: {{v.score}}%"></div></div>
+<p style="margin: 16px 0 0; font-size: 15px; line-height: 1.55">{{v.why}}</p>
+</div>
+</article>
+</sc-for>
+</div>
+</div>
+</section>
+
+<footer style="max-width: 1360px; margin: 0 auto; padding: 32px 40px 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #7D7168">
+<span>Parcelle — Projet Java n°5 · Servlets · JDBC · PostGIS</span>
+<span>L'abus d'alcool est dangereux pour la santé.</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const REG = [
+      { id: 'champagne', name: 'Champagne', cep: 'PINOT NOIR · CHARDONNAY · MEUNIER', subs: ['Montagne de Reims', 'Vallée de la Marne', 'Côte des Blancs', 'Côte des Bar'], crus: [['Côte des Blancs', 'Blanc de blancs', '2015 · 2018', '64 €'], ['Montagne de Reims', 'Brut', '2016 · 2019', '48 €'], ['Vallée de la Marne', 'Rosé de saignée', '2019', '56 €']] },
+      { id: 'alsace', name: 'Alsace', cep: 'RIESLING · GEWURZTRAMINER · PINOT GRIS', subs: ['Bas-Rhin', 'Haut-Rhin'], crus: [['Riesling Grand Cru', 'Blanc sec', '2018 · 2020', '32 €'], ['Gewurztraminer', 'Vendanges tardives', '2017', '45 €'], ['Pinot gris', 'Blanc', '2020 · 2021', '21 €']] },
+      { id: 'bourgogne', name: 'Bourgogne', cep: 'PINOT NOIR · CHARDONNAY', subs: ['Chablis', 'Côte de Nuits', 'Côte de Beaune', 'Côte Chalonnaise', 'Mâconnais'], crus: [['Gevrey-Chambertin', 'Rouge', '2019 · 2020 · 2021', '58 €'], ['Chablis 1er Cru', 'Blanc', '2020 · 2022', '34 €'], ['Meursault', 'Blanc', '2019 · 2021', '72 €']] },
+      { id: 'beaujolais', name: 'Beaujolais', cep: 'GAMAY', subs: ['Morgon', 'Fleurie', 'Moulin-à-Vent', 'Brouilly'], crus: [['Morgon', 'Rouge', '2020 · 2022', '19 €'], ['Fleurie', 'Rouge', '2021 · 2022', '17 €'], ['Moulin-à-Vent', 'Rouge', '2019 · 2020', '24 €']] },
+      { id: 'rhone', name: 'Vallée du Rhône', cep: 'SYRAH · GRENACHE', subs: ['Rhône septentrional', 'Rhône méridional'], crus: [['Côte-Rôtie', 'Rouge', '2017 · 2019', '78 €'], ['Châteauneuf-du-Pape', 'Rouge', '2018 · 2020', '46 €'], ['Gigondas', 'Rouge', '2019 · 2021', '28 €']] },
+      { id: 'provence', name: 'Provence', cep: 'GRENACHE · CINSAULT · MOURVÈDRE', subs: ['Bandol', 'Côtes de Provence', 'Cassis'], crus: [['Bandol', 'Rouge', '2018 · 2019', '36 €'], ['Côtes de Provence', 'Rosé', '2022 · 2023', '16 €'], ['Cassis', 'Blanc', '2022', '22 €']] },
+      { id: 'languedoc', name: 'Languedoc', cep: 'GRENACHE · SYRAH · CARIGNAN', subs: ['Pic Saint-Loup', 'Minervois', 'Corbières', 'Faugères'], crus: [['Pic Saint-Loup', 'Rouge', '2019 · 2021', '22 €'], ['Faugères', 'Rouge', '2020', '18 €'], ['Minervois', 'Rouge', '2020 · 2021', '14 €']] },
+      { id: 'sudouest', name: 'Sud-Ouest', cep: 'MALBEC · TANNAT · PETIT MANSENG', subs: ['Cahors', 'Madiran', 'Jurançon', 'Gaillac'], crus: [['Cahors', 'Rouge', '2018 · 2020', '19 €'], ['Madiran', 'Rouge', '2017 · 2019', '23 €'], ['Jurançon', 'Moelleux', '2020', '26 €']] },
+      { id: 'bordeaux', name: 'Bordeaux', cep: 'CABERNET SAUVIGNON · MERLOT', subs: ['Médoc', 'Saint-Émilion', 'Pomerol', 'Graves', 'Sauternais'], crus: [['Saint-Émilion Grand Cru', 'Rouge', '2016 · 2018 · 2019', '54 €'], ['Pauillac', 'Rouge', '2015 · 2018', '89 €'], ['Sauternes', 'Liquoreux', '2017 · 2019', '48 €']] },
+      { id: 'loire', name: 'Val de Loire', cep: 'CHENIN · SAUVIGNON · CABERNET FRANC', subs: ['Pays nantais', 'Anjou-Saumur', 'Touraine', 'Centre-Loire'], crus: [['Sancerre', 'Blanc', '2021 · 2022', '24 €'], ['Chinon', 'Rouge', '2019 · 2020', '17 €'], ['Vouvray', 'Demi-sec', '2020 · 2022', '19 €']] }
+    ];
+    const PLATS = [
+      { id: 'entrecote', label: 'Entrecôte grillée', tag: 'VIANDE ROUGE', recos: [['Saint-Émilion Grand Cru', 'Bordeaux · rouge', 94, 'Les tanins du merlot tiennent tête au gras persillé ; le grillé répond au boisé.'], ['Cahors', 'Sud-Ouest · rouge', 89, 'Un malbec dense, à la hauteur d’une cuisson saisie et d’une viande puissante.'], ['Gigondas', 'Vallée du Rhône · rouge', 85, 'Le grenache épicé fait écho aux arômes de braise.']] },
+      { id: 'sole', label: 'Sole meunière', tag: 'POISSON', recos: [['Chablis 1er Cru', 'Bourgogne · blanc', 96, 'Une acidité vive qui coupe le beurre noisette sans écraser la chair fine.'], ['Muscadet', 'Val de Loire · blanc', 90, 'Salinité et légèreté : le vin s’efface derrière le poisson.'], ['Sancerre', 'Val de Loire · blanc', 86, 'Un sauvignon tendu, aux notes d’agrumes, qui rafraîchit le plat.']] },
+      { id: 'comte', label: 'Comté 24 mois', tag: 'FROMAGE', recos: [['Meursault', 'Bourgogne · blanc', 93, 'Le gras du chardonnay épouse les arômes de noisette du fromage affiné.'], ['Riesling Grand Cru', 'Alsace · blanc', 88, 'Une acidité tranchante qui rafraîchit la pâte cuite.'], ['Champagne Blanc de blancs', 'Champagne', 84, 'Les bulles nettoient le palais entre deux bouchées.']] },
+      { id: 'tatin', label: 'Tarte Tatin', tag: 'DESSERT', recos: [['Sauternes', 'Bordeaux · liquoreux', 95, 'Le sucre égale celui du caramel, l’acidité évite la lourdeur.'], ['Vouvray moelleux', 'Val de Loire · moelleux', 91, 'Le chenin aux notes de pomme cuite prolonge le dessert.'], ['Jurançon', 'Sud-Ouest · moelleux', 87, 'Des notes exotiques et une fraîcheur qui allègent la pâte.']] }
+    ];
+    const s = this.state || {};
+    const sel = s.region || 'bourgogne';
+    const picked = s.subs || [];
+    const plat = s.plat || 'entrecote';
+    const reg = REG.find((r) => r.id === sel);
+    const f = {}, l = {}, p = {};
+    REG.forEach((r) => {
+      const on = r.id === sel;
+      f[r.id] = on ? '#B8324A' : '#2E2624';
+      l[r.id] = on ? '#FFFFFF' : '#A39689';
+      p[r.id] = () => this.setState({ region: r.id, subs: [] });
+    });
+    const toggle = (name) => {
+      const cur = (this.state && this.state.subs) || [];
+      this.setState({ subs: cur.includes(name) ? cur.filter((x) => x !== name) : cur.concat(name) });
+    };
+    const pl = PLATS.find((x) => x.id === plat);
+    return {
+      f, l, p,
+      reg: { name: reg.name, upper: reg.name.toUpperCase(), cep: reg.cep, idx: String(REG.indexOf(reg) + 1).padStart(2, '0') },
+      regions: REG.map((r) => {
+        const on = r.id === sel;
+        return { name: r.name, on: on ? 'true' : 'false', pick: p[r.id], bg: on ? '#EDE6DD' : 'transparent', fg: on ? '#0F0D0C' : '#EDE6DD', border: on ? '#EDE6DD' : '#3A322F' };
+      }),
+      subCount: picked.length ? picked.length + ' sélectionnée' + (picked.length > 1 ? 's' : '') : 'toutes',
+      subs: reg.subs.map((name) => {
+        const on = picked.includes(name);
+        return { label: name, on: on ? 'true' : 'false', pick: () => toggle(name), bg: on ? '#2A1A1D' : 'transparent', fg: '#EDE6DD', border: on ? '#B8324A' : '#3A322F', dot: on ? '#B8324A' : '#5E544D' };
+      }),
+      crus: reg.crus.map((c) => ({ name: c[0], style: c[1], years: c[2], price: c[3] })),
+      plats: PLATS.map((x) => ({ label: x.label, tag: x.tag, on: x.id === plat ? 'true' : 'false', fg: x.id === plat ? '#8A1F33' : '#1A1615', pick: () => this.setState({ plat: x.id }) })),
+      platUpper: pl.label.toUpperCase(),
+      recos: pl.recos.map((v, i) => ({ rank: String(i + 1), name: v[0], region: v[1], score: v[2], why: v[3], bg: i === 0 ? '#1A1615' : '#E3DACD', fg: i === 0 ? '#EDE6DD' : '#1A1615', track: i === 0 ? '#3A322F' : '#CFC5B8', bar: i === 0 ? '#D9B98A' : '#8A1F33' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

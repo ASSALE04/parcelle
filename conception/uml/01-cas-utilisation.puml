@@ -1,0 +1,74 @@
+@startuml 01-cas-utilisation
+!pragma layout smetana
+title Parcelle — Diagramme de cas d'utilisation
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+
+actor "Visiteur\n(sans compte)" as V
+actor "Administrateur" as A
+
+rectangle "Site des vins (Parcelle)" {
+
+  package "Étape (i) — la base et la carte" {
+    usecase "Explorer la carte\nrégion > sous-région >\nappellation > village" as UC1
+    usecase "Consulter une cuvée\n(millésimes et prix)" as UC2
+  }
+
+  package "Étape (ii) — parcelles, recherche, gestion" {
+    usecase "Consulter une parcelle\n(appellations, exploitants,\ncuvées et leur part)" as UC3
+    usecase "Rechercher un vin\n(texte, millésime, prix, couleur)" as UC4
+    usecase "Choisir le périmètre\nà la souris (zones)" as UC5
+    usecase "Se connecter" as UC6
+    usecase "Gérer les domaines\n(placés d'un clic sur la carte)" as UC7
+    usecase "Déclarer les parcelles exploitées\n(clic sur le cadastre)" as UC8
+    usecase "Gérer cuvées, millésimes,\nprix et assemblage" as UC9
+  }
+
+  package "Étape (iii) — accords mets et vins" {
+    usecase "Trouver les vins d'un plat\n(styles, cuvées, à éviter)" as UC10
+    usecase "Filtrer par couleur\net budget" as UC11
+    usecase "Donner son avis\nsur un accord" as UC12
+    usecase "Voir les plats\nd'une cuvée (« À table »)" as UC13
+    usecase "Régler les règles d'accord\n(poids, phrase, activation)" as UC14
+  }
+}
+
+V --> UC1
+V --> UC2
+V --> UC3
+V --> UC4
+V --> UC10
+A --> UC7
+A --> UC8
+A --> UC9
+A --> UC14
+
+UC4 ..> UC5 : <<extend>>
+UC3 ..> UC1 : <<extend>>\n(au plus bas niveau)
+UC13 ..> UC2 : <<extend>>
+UC11 ..> UC10 : <<extend>>
+UC12 ..> UC10 : <<extend>>
+UC7 ..> UC6 : <<include>>
+UC8 ..> UC6 : <<include>>
+UC9 ..> UC6 : <<include>>
+UC14 ..> UC6 : <<include>>
+
+note right of A
+  Seul compte de l'application (rôle ADMIN).
+  Le premier est créé au démarrage
+  s'il n'en existe aucun.
+end note
+
+note bottom of UC12
+  Sans compte : un jeton anonyme en cookie
+  limite à un avis par navigateur
+  et par couple plat-cuvée.
+end note
+
+note as Prevu
+  <b>Prévu, non réalisé</b> (tables déjà dans le schéma) :
+  comptes membre et producteur, favoris,
+  médias (vidéo, son), classements.
+end note
+@enduml

@@ -1,0 +1,151 @@
+@startuml 07-classes-moteur-accords
+!pragma layout smetana
+title Parcelle — Classes du moteur d'accords (paquetage fr.parcelle.accords)
+hide empty members
+skinparam classAttributeIconSize 0
+
+interface CritereAccord <<Stratégie>> {
+  + evaluer(vin : ProfilVin, plat : ProfilPlat) : Optional<Raison>
+}
+
+class RegleParametree <<record>> {
+  + code : String
+  + vinAttribut, vinOperateur, vinValeur : String
+  + platAttribut, platOperateur, platValeur : String
+  + poids : double
+  + explication : String
+}
+
+class Comparaisons <<final>> {
+  + {static} toutes() : List<CritereAccord>
+}
+class CorpsEtIntensite
+class SucreEtDessert
+class AciditeEtGras
+class MemeTerroir
+
+class AvisDesVisiteurs <<final>> {
+  + {static} MINIMUM = 3
+  + {static} POIDS_MAX = 1.5
+  + {static} raison(b : Bilan) : Optional<Raison>
+}
+
+class Sommelier <<@Service>> {
+  + evaluer(vin, plat, criteres) : Evaluation
+  + conseiller(plat, couleur, prixMax, nombre, avis) : Conseil
+  + platsPour(vin : ProfilVin, nombre : int) : List<PlatConseille>
+  - criteres() : List<CritereAccord>
+}
+
+class Conseil <<record>> {
+  + plat : ProfilPlat
+  + styles : List<StyleConseille>
+  + vins : List<VinConseille>
+  + aEviter : List<StyleConseille>
+  + regions : List<Long>
+}
+
+class Evaluation <<record>> {
+  + score : double
+  + raisons : List<Raison>
+  + niveau() : String
+  + pour() : List<Raison>
+  + contre() : List<Raison>
+  + avec(r : Optional<Raison>) : Evaluation
+}
+
+class Raison <<record>> {
+  + texte : String
+  + poids : double
+  + favorable() : boolean
+}
+
+class ProfilVin <<record>> {
+  + couleur : String
+  + sucre, acidite, tanins, corps : int
+  + aromes : List<String>
+  + region : String
+}
+
+class ProfilPlat <<record>> {
+  + id : long
+  + nom, categorie, proteine, cuisson : String
+  + gras, sucre, intensite : int
+  + regionSlug : String
+  + description() : String
+}
+
+class Style <<record>> {
+  + libelle, cepages : String
+  + profil : ProfilVin
+}
+
+class VinCandidat <<record>> {
+  + cuveeId : long
+  + nom, domaineNom, appellationNom : String
+  + prixMin, prixMax : BigDecimal
+  + profil : ProfilVin
+  + regions : Long[]
+}
+
+class AccordDao <<@Repository>> {
+  + plats() : List<ProfilPlat>
+  + plat(id) : Optional<ProfilPlat>
+  + reglesActives() : List<RegleParametree>
+  + styles() : List<Style>
+  + vinsDuCatalogue() : List<VinCandidat>
+  + vin(cuveeId) : Optional<VinCandidat>
+}
+
+class AvisDao <<@Repository>> {
+  + enregistrer(plat, cuvee, votant : UUID, note : int)
+  + bilans(plat) : Map<Long, Bilan>
+  + avisDuVotant(plat, votant) : Map<Long, Integer>
+}
+
+class Bilan <<record>> {
+  + pour : int
+  + contre : int
+}
+
+CritereAccord <|.. RegleParametree
+CritereAccord <|.. CorpsEtIntensite
+CritereAccord <|.. SucreEtDessert
+CritereAccord <|.. AciditeEtGras
+CritereAccord <|.. MemeTerroir
+Comparaisons +-- CorpsEtIntensite
+Comparaisons +-- SucreEtDessert
+Comparaisons +-- AciditeEtGras
+Comparaisons +-- MemeTerroir
+AvisDao +-- Bilan
+
+Sommelier --> AccordDao
+Sommelier ..> CritereAccord : applique chaque critère\nà chaque couple vin-plat >
+Sommelier ..> AvisDesVisiteurs
+Sommelier ..> Conseil : crée >
+Conseil o-- Evaluation
+Evaluation "1" *-- "*" Raison
+CritereAccord ..> Raison : produit >
+AvisDesVisiteurs ..> Bilan
+AvisDesVisiteurs ..> Raison : produit >
+AccordDao ..> RegleParametree : lit regle_accord >
+Style *-- ProfilVin
+VinCandidat *-- ProfilVin
+
+note right of CritereAccord
+  Patron Stratégie : chaque critère dit seulement
+  s'il a quelque chose à dire d'un couple vin-plat.
+  Le score est la somme des poids des raisons.
+  ≥ 6 remarquable · ≥ 4 très bon · ≥ 2 bon · < 0 à éviter.
+end note
+
+note bottom of RegleParametree
+  Une ligne de regle_accord, réglable dans /admin/regles
+  (« SI tanins ≥ 4 ET protéine = poisson ALORS −3 »).
+end note
+
+note bottom of MemeTerroir
+  Comparaisons vin ↔ plat : impossibles
+  à écrire comme une simple ligne de table.
+end note
+@enduml

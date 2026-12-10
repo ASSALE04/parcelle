@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${vue == 'plat'} ? ${conseil.plat.nom} + ' : quel vin servir ? — Parcelle' : 'Accords mets et vins — Parcelle'">Accords mets et vins — Parcelle</title>
+    <meta name="theme-color" content="#08110e">
+    <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
+    <link rel="icon" th:href="@{/img/marque.svg}" type="image/svg+xml">
+    <link rel="stylesheet" th:href="@{/webjars/maplibre-gl/dist/maplibre-gl.css}">
+    <link rel="stylesheet" th:href="@{/css/parcelle.css}">
+    <script defer th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
+    <script type="module" th:src="@{/js/carte.js}"></script>
+</head>
+<body>
+
+<svg th:replace="~{carte :: pictogrammes}"></svg>
+<header th:replace="~{carte :: entete}"></header>
+
+<main class="disposition">
+    <div id="carte" class="carte" role="application" aria-label="Carte : régions des vins conseillés"></div>
+    <div id="infobulle" class="infobulle" hidden></div>
+    <div class="legende-carte" id="legende-parcelles" hidden></div>
+
+    <div class="cadre-panneau" hx-history-elt hx-boost="true" hx-target="#panneau" hx-swap="outerHTML"
+         hx-indicator="#panneau">
+
+        <aside id="panneau" class="panneau" th:fragment="panneau" aria-live="polite"
+               th:attr="data-mode='accords', data-carte=@{/api/zones/racines.geojson}, data-zones=${regions}">
+
+            <nav class="fil" aria-label="Fil d'Ariane">
+                <a th:href="@{/accords}" th:classappend="${vue == 'plats'} ? 'actif'"
+                   th:attr="aria-current=${vue == 'plats'} ? 'page'">Accords</a>
+                <span th:if="${vue == 'plat'}" class="actif" aria-current="page" th:text="${conseil.plat.nom}">Bœuf bourguignon</span>
+            </nav>
+
+            <!-- ================= Choisir un plat ================= -->
+            <section th:if="${vue == 'plats'}" class="vue">
+                <p class="surtitre">Accords mets et vins</p>
+                <h1 class="titre-une">Que servez-vous <em>ce soir</em> ?</h1>
+                <p class="chapeau">Choisissez un plat : nous conseillons les styles de vin qui lui conviennent et des cuvées
+                    du catalogue, en disant chaque fois pourquoi.</p>
+
+                <div class="formulaire">
+                    <div class="champ">
+                        <label for="filtre-plats" class="visuellement-cache">Chercher un plat</label>
+                        <div class="saisie-icone">
+                            <svg class="pictogramme" aria-hidden="true"><use href="#i-loupe"/></svg>
+                            <input id="filtre-plats" type="search" autocomplete="off" placeholder="ex. gigot, huîtres, comté…"
+                                   data-filtre-plats aria-controls="liste-plats">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="liste-plats">
+                    <section th:each="c : ${parCategorie}" class="categorie-plats" th:unless="${c.value.isEmpty()}">
+                        <h2 class="intertitre" th:text="${categories[c.key]}">Plats</h2>
+                        <ul class="plats">
+                            <li th:each="p : ${c.value}">
+                                <a th:href="@{/accords/plats/{id}(id=${p.id})}">
+                                    <span class="plat-nom" th:text="${p.nom}">Bœuf bourguignon</span>
+                                    <span class="plat-description" th:text="${p.description()}">viande rouge · mijoté</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </section>
+                    <p class="vide" data-aucun-plat hidden>Aucun plat ne correspond. Essayez un ingrédient : « canard », « chèvre »…</p>
+                </div>
+            </section>
+
+            <!-- ================= Un plat : le conseil ================= -->
+            <section th:if="${vue == 'plat'}" class="vue" th:with="c=${conseil}, p=${conseil.plat}">
+                <p class="surtitre" th:text="${categories[p.categorie]}">Plats</p>
+                <h1 class="titre" th:text="${p.nom}">Bœuf bourguignon</h1>
+                <p class="chapeau plat-profil" th:text="${#strings.capitalize(p.description())}">Viande rouge · mijoté · puissant · riche</p>
+
+                <!-- Styles : la réponse de fond, valable même hors catalogue -->
+                <h2 class="intertitre">Les vins qui conviennent</h2>
+                <p th:if="${c.styles.isEmpty()}" class="vide">Aucun style ne s’impose ; un vin léger et neutre fera le moins de tort.</p>
+                <ol class="styles-conseilles">
+                    <li th:each="s : ${c.styles}">
+                        <div class="style-entete">
+                            <span class="style-nom" th:text="${s.style.libelle}">Rouge de Bourgogne</span>
+                            <span class="note-accord" th:attr="aria-label=${s.evaluation.niveau()}">
+                                <i th:each="n : ${#numbers.sequence(1, 3)}" th:classappend="${n <= s.evaluation.points()} ? 'plein'" aria-hidden="true"></i>
+                            </span>
+                        </div>
+                        <p class="style-cepages" th:text="${s.style.cepages}">pinot noir</p>
+                        <ul class="raisons">
+                            <li th:each="r, i : ${s.evaluation.pour()}" th:if="${i.index < 2}" th:text="${r.texte}">Raison</li>
+                        </ul>
+                    </li>
+                </ol>
+
+                <!-- Cuvées du catalogue -->
+                <section id="cuvees-conseillees" th:attr="data-zones=${regions}">
+                    <h2 class="intertitre">Dans le catalogue</h2>
+                    <form class="formulaire filtres-accord" th:action="@{/accords/plats/{id}(id=${p.id})}" method="get"
+                          th:attr="hx-get=@{/accords/plats/{id}(id=${p.id})}"
+                          hx-trigger="change" hx-target="#cuvees-conseillees" hx-select="#cuvees-conseillees"
+                          hx-swap="outerHTML" hx-push-url="true">
+                        <div class="segments" role="radiogroup" aria-label="Couleur">
+                            <label><input type="radio" name="couleur" value="" th:checked="${couleur == null}"><span>Toutes</span></label>
+                            <label><input type="radio" name="couleur" value="ROUGE" th:checked="${couleur == 'ROUGE'}"><span><i class="robe robe-rouge"></i>Rouge</span></label>
+                            <label><input type="radio" name="couleur" value="BLANC" th:checked="${couleur == 'BLANC'}"><span><i class="robe robe-blanc"></i>Blanc</span></label>
+                            <label><input type="radio" name="couleur" value="ROSE" th:checked="${couleur == 'ROSE'}"><span><i class="robe robe-rose"></i>Rosé</span></label>
+                        </div>
+                        <div class="champ budget">
+                            <label for="prixMax">Budget par bouteille</label>
+                            <select id="prixMax" name="prixMax">
+                                <option value="">Sans limite</option>
+                                <option th:each="b : ${ {30, 50, 100, 200} }" th:value="${b}" th:text="'Jusqu’à ' + ${b} + ' €'"
+                                        th:selected="${prixMax != null and prixMax.intValue() == b}">Jusqu’à 50 €</option>
+                            </select>
+                        </div>
+                        <noscript><button type="submit" class="bouton bouton-second">Filtrer</button></noscript>
+                    </form>
+
+                    <div th:if="${c.vins.isEmpty()}" class="vide">
+                        <p>Aucune cuvée du catalogue ne convient<span th:if="${couleur != null or prixMax != null}"> avec ces filtres</span>.</p>
+                        <p class="note" th:unless="${c.styles.isEmpty()}">
+                            Cherchez plutôt un <strong th:text="${#strings.toLowerCase(c.styles[0].style.libelle)}">blanc liquoreux</strong>
+                            (<span th:text="${c.styles[0].style.cepages}">sémillon</span>).
+                        </p>
+                    </div>
+                    <ul class="vins vins-accord">
+                        <li th:each="v : ${c.vins}">
+                            <a th:href="@{/cuvees/{id}(id=${v.vin.cuveeId})}" hx-boost="false">
+                                <i class="robe" th:classappend="${'robe-' + #strings.toLowerCase(v.vin.couleur)}" aria-hidden="true"></i>
+                                <span class="vin-nom" th:text="${v.vin.nom}">Clos de Vougeot</span>
+                                <span class="vin-prix" th:text="${v.vin.prixMin == v.vin.prixMax} ? ${#numbers.formatDecimal(v.vin.prixMin, 1, 'WHITESPACE', 0, 'COMMA')} + ' €'
+                                        : 'dès ' + ${#numbers.formatDecimal(v.vin.prixMin, 1, 'WHITESPACE', 0, 'COMMA')} + ' €'">dès 54 €</span>
+                                <span class="vin-domaine" th:text="${v.vin.domaineNom} + ' · ' + ${v.vin.appellationNom}">Domaine · Appellation</span>
+                                <span class="vin-accord">
+                                    <span class="niveau-accord" th:text="${v.evaluation.niveau()}">Très bon accord</span>
+                                    <span th:unless="${v.evaluation.pour().isEmpty()}" th:text="' — ' + ${v.evaluation.pour()[0].texte}"> — raison</span>
+                                </span>
+                            </a>
+                            <th:block th:with="platId=${p.id}, cuveeId=${v.vin.cuveeId},
+                                               bilan=${bilans.get(v.vin.cuveeId)}, monAvis=${mesAvis.get(v.vin.cuveeId)}">
+                                <form th:replace="~{accords :: vote}"></form>
+                            </th:block>
+                        </li>
+                    </ul>
+                    <p class="note" th:unless="${c.vins.isEmpty()}">Votre avis compte : à partir de trois avis concordants,
+                        il relève ou abaisse un peu le score de l’accord.</p>
+                </section>
+
+                <!-- À éviter -->
+                <section th:unless="${c.aEviter.isEmpty()}">
+                    <h2 class="intertitre">À éviter</h2>
+                    <ul class="a-eviter">
+                        <li th:each="s : ${c.aEviter}">
+                            <strong th:text="${s.style.libelle}">Rouge du Médoc</strong>
+                            <span th:unless="${s.evaluation.contre().isEmpty()}" th:text="${s.evaluation.contre()[0].texte}">Raison</span>
+                        </li>
+                    </ul>
+                </section>
+
+                <details class="methode">
+                    <summary>Comment ces accords sont calculés</summary>
+                    <p>Chaque vin a un profil : sucre, acidité, tanins et corps notés de 1 à 5, et quelques arômes.
+                        Faute de mesure publique, ce profil est un <strong>repère de dégustation</strong> établi d’après les cépages
+                        principaux de sa région, tels que les fixent les cahiers des charges INAO ; un grand cru gagne un point de corps.</p>
+                    <p>Chaque plat est décrit par sa protéine, sa cuisson, son gras, son sucre et son intensité.</p>
+                    <p>Des principes classiques de la sommellerie (tanins et poisson, sucre au dessert, puissance égale…)
+                        ajoutent ou retirent des points ; les phrases affichées sont celles de ces principes.</p>
+                </details>
+            </section>
+
+            <!-- Avis d'un visiteur sur un accord (remplacé seul après un clic). Pas de th:action :
+                 l'avis anonyme n'a pas de jeton CSRF, qui ouvrirait une session à chaque visiteur. -->
+            <th:block th:if="false">
+                <form th:fragment="vote" class="vote" method="post" th:id="|vote-${cuveeId}|"
+                      th:attr="action=@{/accords/plats/{p}/avis(p=${platId})}, hx-post=@{/accords/plats/{p}/avis(p=${platId})}"
+                      hx-target="this" hx-swap="outerHTML" hx-push-url="false">
+                    <input type="hidden" name="cuvee" th:value="${cuveeId}">
+                    <span class="vote-question">Bon accord pour vous ?</span>
+                    <button type="submit" name="note" value="1" class="vote-bouton"
+                            th:attr="aria-pressed=${monAvis == 1}, aria-label='Oui, bon accord (' + ${bilan != null ? bilan.pour : 0} + ' avis)'">
+                        Oui <span class="vote-compte" th:text="${bilan != null ? bilan.pour : 0}">3</span>
+                    </button>
+                    <button type="submit" name="note" value="-1" class="vote-bouton vote-non"
+                            th:attr="aria-pressed=${monAvis == -1}, aria-label='Non, pas pour moi (' + ${bilan != null ? bilan.contre : 0} + ' avis)'">
+                        Non <span class="vote-compte" th:text="${bilan != null ? bilan.contre : 0}">1</span>
+                    </button>
+                </form>
+            </th:block>
+        </aside>
+    </div>
+</main>
+
+</body>
+</html>

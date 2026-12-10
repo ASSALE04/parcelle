@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Administration — Parcelle</title>
+    <meta name="theme-color" content="#08110e">
+    <meta name="robots" content="noindex">
+    <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
+    <!-- Jeton CSRF : les formulaires l'ont en champ caché, les clics sur la carte l'envoient en en-tête -->
+    <meta name="csrf-entete" th:content="${_csrf.headerName}">
+    <meta name="csrf-jeton" th:content="${_csrf.token}">
+    <link rel="icon" th:href="@{/img/marque.svg}" type="image/svg+xml">
+    <link rel="stylesheet" th:href="@{/webjars/maplibre-gl/dist/maplibre-gl.css}">
+    <link rel="stylesheet" th:href="@{/css/parcelle.css}">
+    <script defer th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
+    <script type="module" th:src="@{/js/carte.js}"></script>
+</head>
+<body class="espace-admin">
+
+<svg th:replace="~{carte :: pictogrammes}"></svg>
+<header th:replace="~{carte :: entete}"></header>
+
+<main class="disposition">
+    <div id="carte" class="carte" role="application" aria-label="Carte d'administration"></div>
+    <div id="infobulle" class="infobulle" hidden></div>
+    <div class="legende-carte" id="legende-parcelles" hidden>
+        <span><i class="cle cle-exploitee"></i>Exploitée par ce domaine</span>
+        <span><i class="cle cle-autre"></i>Par un autre domaine</span>
+        <span><i class="cle cle-libre"></i>Libre</span>
+    </div>
+
+    <div class="cadre-panneau" hx-history-elt hx-boost="true" hx-target="#panneau" hx-swap="outerHTML"
+         hx-indicator="#panneau">
+
+        <aside id="panneau" class="panneau" th:fragment="panneau" aria-live="polite"
+               th:attr="data-mode=${mode},
+                        data-carte=${vue == 'regles'} ? @{/api/zones/racines.geojson} : '',
+                        data-reperes=${vue == 'tableau'} ? @{/admin/domaines.geojson} : '',
+                        data-repere=${repere} ?: '',
+                        data-parcelles=${coucheParcelles} ?: '',
+                        data-basculer=${adresseBasculer} ?: '',
+                        data-domaine=${domaineNom} ?: ''">
+
+            <nav class="fil" aria-label="Fil d'Ariane">
+                <a th:each="e : ${fil}" th:href="${e.adresse}" th:text="${e.libelle}">Administration</a>
+                <span class="actif" aria-current="page" th:text="${vue == 'tableau'} ? 'Administration'
+                        : (${vue == 'domaine'} ? (${formulaire.estNouveau()} ? 'Nouveau domaine' : 'Domaine')
+                        : (${vue == 'parcelles'} ? 'Parcelles' : (${vue == 'regles'} ? 'Règles d’accord' : 'Cuvée')))">Domaine</span>
+            </nav>
+
+            <p th:if="${message != null}" class="avis avis-succes" role="status" th:text="${message}">Modifications enregistrées.</p>
+            <p th:if="${alerte != null}" class="avis avis-alerte" role="alert">
+                <span th:text="${alerte}">Cette fiche a été modifiée entre-temps.</span>
+                <a th:if="${formulaire != null and formulaire.id != null}"
+                   th:href="${vue == 'cuvee'} ? @{/admin/cuvees/{id}(id=${formulaire.id})} : @{/admin/domaines/{id}(id=${formulaire.id})}">Recharger la dernière version</a>
+            </p>
+
+            <!-- ================= Tableau de bord ================= -->
+            <section th:if="${vue == 'tableau'}" class="vue">
+                <p class="surtitre">Gestion du catalogue</p>
+                <h1 class="titre">Administration</h1>
+
+                <dl class="chiffres chiffres-quatre">
+                    <div>
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-domaine"/></svg>
+                        <dt>Domaines</dt>
+                        <dd th:text="${#numbers.formatInteger(chiffres.domaines, 1, 'WHITESPACE')}">91</dd>
+                    </div>
+                    <div>
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-bouteille"/></svg>
+                        <dt>Cuvées</dt>
+                        <dd th:text="${#numbers.formatInteger(chiffres.cuvees, 1, 'WHITESPACE')}">228</dd>
+                    </div>
+                    <div>
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-grappe"/></svg>
+                        <dt>Millésimes</dt>
+                        <dd th:text="${#numbers.formatInteger(chiffres.millesimes, 1, 'WHITESPACE')}">1 824</dd>
+                    </div>
+                    <div>
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-rangs"/></svg>
+                        <dt>Parcelles exploitées</dt>
+                        <dd th:text="${#numbers.formatInteger(chiffres.parcellesExploitees, 1, 'WHITESPACE')}">2 757</dd>
+                    </div>
+                </dl>
+
+                <p th:if="${sansPosition > 0}" class="aide">
+                    <svg class="pictogramme" aria-hidden="true"><use href="#i-repere"/></svg>
+                    <span th:text="${sansPosition > 1} ? ${sansPosition} + ' domaines ne sont pas encore placés sur la carte.' : 'Un domaine n’est pas encore placé sur la carte.'">60 domaines…</span>
+                    Les autres y figurent : cliquez un point pour ouvrir le domaine.
+                </p>
+
+                <div class="barre-actions">
+                    <form class="formulaire filtre" th:action="@{/admin}" method="get" role="search"
+                          hx-get="/admin" hx-trigger="input changed delay:300ms from:#filtre, submit"
+                          hx-target="#liste-domaines" hx-select="#liste-domaines" hx-swap="outerHTML" hx-push-url="true">
+                        <label for="filtre" class="visuellement-cache">Filtrer les domaines</label>
+                        <div class="saisie-icone">
+                            <svg class="pictogramme" aria-hidden="true"><use href="#i-loupe"/></svg>
+                            <input id="filtre" name="filtre" type="search" autocomplete="off"
+                                   placeholder="Domaine ou commune" th:value="${filtre}">
+                        </div>
+                    </form>
+                    <a class="bouton bouton-second" th:href="@{/admin/regles}">
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-verre"/></svg>Règles d’accord
+                    </a>
+                    <a class="bouton" th:href="@{/admin/domaines/nouveau}">
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-plus"/></svg>Nouveau domaine
+                    </a>
+                </div>
+
+                <section id="liste-domaines" aria-label="Domaines">
+                    <h2 class="intertitre">
+                        <span th:text="${domaines.size()}">91</span>
+                        <span th:text="${domaines.size() > 1} ? 'domaines' : 'domaine'">domaines</span>
+                    </h2>
+                    <p th:if="${domaines.isEmpty()}" class="vide">Aucun domaine ne correspond à « <span th:text="${filtre}">x</span> ».</p>
+                    <ul class="lignes-admin">
+                        <li th:each="d : ${domaines}">
+                            <a th:href="@{/admin/domaines/{id}(id=${d.id})}">
+                                <span class="ligne-titre" th:text="${d.nom}">Domaine Berelier</span>
+                                <span class="ligne-detail" th:text="${d.commune} ?: 'Commune non renseignée'">Vougeot</span>
+                                <span class="ligne-compte">
+                                    <span th:text="${d.cuvees} + (${d.cuvees > 1} ? ' cuvées' : ' cuvée')">3 cuvées</span>
+                                    <span th:text="${d.parcelles} + (${d.parcelles > 1} ? ' parcelles' : ' parcelle')">12 parcelles</span>
+                                </span>
+                            </a>
+                        </li>
+                    </ul>
+                </section>
+            </section>
+
+            <!-- ================= Domaine ================= -->
+            <section th:if="${vue == 'domaine'}" class="vue" th:with="f=${formulaire}">
+                <p class="surtitre" th:text="${f.estNouveau()} ? 'Nouveau domaine' : 'Domaine'">Domaine</p>
+                <h1 class="titre" th:text="${f.estNouveau() or #strings.isEmpty(f.nom)} ? 'Nouveau domaine' : ${f.nom}">Domaine Berelier</h1>
+
+                <form class="formulaire" method="post" novalidate
+                      th:action="${f.estNouveau()} ? @{/admin/domaines} : @{/admin/domaines/{id}(id=${f.id})}">
+                    <input type="hidden" name="id" th:value="${f.id}">
+                    <input type="hidden" name="version" th:value="${f.version}">
+                    <p th:if="${erreurs['global'] != null}" class="avis avis-alerte" role="alert" th:text="${erreurs['global']}"></p>
+
+                    <div th:replace="~{::saisie('nom', 'Nom du domaine', ${f.nom}, 'text', null, true)}"></div>
+                    <div th:replace="~{::saisie('adresse', 'Adresse', ${f.adresse}, 'text', null, false)}"></div>
+                    <div class="champs-ligne champs-cp">
+                        <div th:replace="~{::saisie('codePostal', 'Code postal', ${f.codePostal}, 'text', null, false)}"></div>
+                        <div th:replace="~{::saisie('commune', 'Commune', ${f.commune}, 'text', null, false)}"></div>
+                    </div>
+                    <div th:replace="~{::saisie('siteWeb', 'Site internet', ${f.siteWeb}, 'url', null, false)}"></div>
+
+                    <fieldset class="champ position" th:classappend="${erreurs['position'] != null or erreurs['longitude'] != null or erreurs['latitude'] != null} ? 'champ-invalide'">
+                        <legend>Position du domaine</legend>
+                        <p class="aide" id="position-aide">
+                            <strong>Cliquez sur la carte</strong> à l’emplacement du chai ; la vue aérienne apparaît en zoomant.
+                        </p>
+                        <div class="champs-ligne">
+                            <div class="champ">
+                                <label for="longitude">Longitude</label>
+                                <input id="longitude" name="longitude" type="number" step="any" inputmode="decimal"
+                                       th:value="${f.longitude}" aria-describedby="position-aide">
+                            </div>
+                            <div class="champ">
+                                <label for="latitude">Latitude</label>
+                                <input id="latitude" name="latitude" type="number" step="any" inputmode="decimal"
+                                       th:value="${f.latitude}" aria-describedby="position-aide">
+                            </div>
+                        </div>
+                        <p class="erreur" role="alert"
+                           th:if="${erreurs['position'] != null or erreurs['longitude'] != null or erreurs['latitude'] != null}"
+                           th:text="${erreurs['position']} ?: (${erreurs['longitude']} ?: ${erreurs['latitude']})">Hors de France</p>
+                        <button type="button" class="lien-discret" data-effacer-position>Effacer la position</button>
+                    </fieldset>
+
+                    <div class="actions">
+                        <button type="submit" class="bouton" th:text="${f.estNouveau()} ? 'Créer le domaine' : 'Enregistrer'">Enregistrer</button>
+                        <a class="lien-discret" th:href="@{/admin}">Annuler</a>
+                    </div>
+                </form>
+
+                <th:block th:unless="${f.estNouveau()}">
+                    <section class="rubrique-admin" id="cuvees">
+                        <h2 class="intertitre">Cuvées</h2>
+                        <p th:if="${cuvees.isEmpty()}" class="vide">Aucune cuvée pour l’instant.</p>
+                        <ul class="lignes-admin">
+                            <li th:each="c : ${cuvees}">
+                                <a th:href="@{/admin/cuvees/{id}(id=${c.id})}">
+                                    <span class="ligne-titre">
+                                        <i class="robe" th:classappend="${'robe-' + #strings.toLowerCase(c.couleur)}" aria-hidden="true"></i>
+                                        <span th:text="${c.nom}">Clos de Vougeot Grand Cru</span>
+                                    </span>
+                                    <span class="ligne-detail" th:text="${c.appellation}">Clos de Vougeot</span>
+                                    <span class="ligne-compte">
+                                        <span th:text="${c.millesimes} + (${c.millesimes > 1} ? ' millésimes' : ' millésime')">8 millésimes</span>
+                                        <span th:if="${c.prixMin != null}" class="prix-or"
+                                              th:text="${c.prixMin == c.prixMax} ? ${#numbers.formatDecimal(c.prixMin, 1, 'WHITESPACE', 0, 'COMMA')} + ' €'
+                                                       : ${#numbers.formatDecimal(c.prixMin, 1, 'WHITESPACE', 0, 'COMMA')} + ' – ' + ${#numbers.formatDecimal(c.prixMax, 1, 'WHITESPACE', 0, 'COMMA')} + ' €'">332 – 499 €</span>
+                                    </span>
+                                </a>
+                            </li>
+                        </ul>
+                        <a class="bouton bouton-second" th:href="@{/admin/domaines/{id}/cuvees/nouvelle(id=${f.id})}">
+                            <svg class="pictogramme" aria-hidden="true"><use href="#i-plus"/></svg>Nouvelle cuvée
+                        </a>
+                    </section>
+
+                    <section class="rubrique-admin" id="parcelles">
+                        <h2 class="intertitre">Parcelles exploitées</h2>
+                        <p th:if="${exploitations.isEmpty()}" class="vide">Aucune parcelle enregistrée.</p>
+                        <ul class="lignes-admin lignes-compactes" th:unless="${exploitations.isEmpty()}">
+                            <li th:each="e : ${exploitations}" th:insert="~{::ligneExploitation(${e}, ${f.id}, null)}"></li>
+                        </ul>
+                        <form class="formulaire choix-appellation" th:action="@{/admin/domaines/{id}/parcelles(id=${f.id})}" method="get">
+                            <div class="champ">
+                                <label for="appellation">Placer des parcelles sur la carte, dans l’appellation</label>
+                                <select id="appellation" name="appellation" required>
+                                    <option value="">Choisir…</option>
+                                    <optgroup th:each="g : ${appellationsParGroupe}" th:label="${g.key}">
+                                        <option th:each="a : ${g.value}" th:value="${a.id}" th:text="${a.libelle}">Vougeot</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+                            <button type="submit" class="bouton bouton-second">Ouvrir le cadastre</button>
+                        </form>
+                    </section>
+
+                    <section class="rubrique-admin zone-danger">
+                        <h2 class="intertitre">Supprimer le domaine</h2>
+                        <p class="note">Possible seulement sans cuvée. Ses parcelles redeviennent libres.</p>
+                        <form method="post" th:action="@{/admin/domaines/{id}/supprimer(id=${f.id})}"
+                              th:attr="hx-confirm='Supprimer définitivement ' + ${f.nom} + ' ?'">
+                            <button type="submit" class="bouton bouton-danger">Supprimer ce domaine</button>
+                        </form>
+                    </section>
+                </th:block>
+            </section>
+
+            <!-- ================= Parcelles d'un domaine, sur le cadastre ================= -->
+            <section th:if="${vue == 'parcelles'}" class="vue">
+                <p class="surtitre" th:text="${domaineNom}">Domaine Berelier</p>
+                <h1 class="titre">Parcelles en <span th:text="${appellationNom}">Vougeot</span></h1>
+
+                <form class="formulaire" th:action="@{/admin/domaines/{id}/parcelles(id=${domaineId})}" method="get"
+                      th:attr="hx-get=@{/admin/domaines/{id}/parcelles(id=${domaineId})}"
+                      hx-trigger="change" hx-push-url="true">
+                    <div class="champ">
+                        <label for="appellation-parcelles">Appellation</label>
+                        <select id="appellation-parcelles" name="appellation">
+                            <optgroup th:each="g : ${appellationsParGroupe}" th:label="${g.key}">
+                                        <option th:each="a : ${g.value}" th:value="${a.id}" th:text="${a.libelle}" th:selected="${a.id == appellationId}">Vougeot</option>
+                                    </optgroup>
+                        </select>
+                    </div>
+                    <noscript><button type="submit" class="bouton bouton-second">Afficher</button></noscript>
+                </form>
+
+                <p class="consigne">
+                    <svg class="pictogramme" aria-hidden="true"><use href="#i-repere"/></svg>
+                    <span><strong>Cliquez une parcelle</strong> pour l’ajouter au domaine, cliquez-la de nouveau pour la retirer.
+                    Elle est enregistrée à sa surface cadastrale, à la date du jour ; l’historique est conservé.</span>
+                </p>
+
+                <h2 class="intertitre">
+                    <span th:text="${exploitations.size()}">4</span>
+                    <span th:text="${exploitations.size() > 1} ? 'parcelles exploitées' : 'parcelle exploitée'">parcelles exploitées</span>
+                    <span class="intertitre-note" th:unless="${exploitations.isEmpty()}"
+                          th:text="'· ' + ${#numbers.formatDecimal(surfaceTotale, 1, 'WHITESPACE', 2, 'COMMA')} + ' ha'">· 2,55 ha</span>
+                </h2>
+                <ul class="lignes-admin lignes-compactes">
+                    <li th:each="e : ${exploitations}" th:insert="~{::ligneExploitation(${e}, ${domaineId}, ${appellationId})}"></li>
+                </ul>
+
+                <a class="bouton" th:href="@{/admin/domaines/{id}(id=${domaineId})}">Terminé</a>
+            </section>
+
+            <!-- ================= Cuvée ================= -->
+            <section th:if="${vue == 'cuvee'}" class="vue" th:with="f=${formulaire}">
+                <p class="surtitre" th:text="${domaineNom}">Domaine Berelier</p>
+                <h1 class="titre" th:text="${f.estNouvelle() or #strings.isEmpty(f.nom)} ? 'Nouvelle cuvée' : ${f.nom}">Clos de Vougeot</h1>
+                <p th:unless="${f.estNouvelle()}" class="lien-fiche">
+                    <a class="lien-discret" th:href="@{/cuvees/{id}(id=${f.id})}" hx-boost="false">Voir la fiche publique</a>
+                </p>
+
+                <form class="formulaire" method="post" novalidate
+                      th:action="${f.estNouvelle()} ? @{/admin/cuvees} : @{/admin/cuvees/{id}(id=${f.id})}">
+                    <input type="hidden" name="id" th:value="${f.id}">
+                    <input type="hidden" name="version" th:value="${f.version}">
+                    <input type="hidden" name="domaineId" th:value="${f.domaineId}">
+                    <p th:if="${erreurs['global'] != null}" class="avis avis-alerte" role="alert" th:text="${erreurs['global']}"></p>
+
+                    <div th:replace="~{::saisie('nom', 'Nom de la cuvée', ${f.nom}, 'text', null, true)}"></div>
+
+                    <div class="champ" th:classappend="${erreurs['appellation'] != null} ? 'champ-invalide'">
+                        <label for="appellation-cuvee">Appellation</label>
+                        <input id="appellation-cuvee" name="appellation" type="text" list="liste-appellations"
+                               autocomplete="off" required th:value="${f.appellation}" placeholder="Commencez à taper…"
+                               th:attr="aria-invalid=${erreurs['appellation'] != null} ? 'true',
+                                        aria-describedby=${erreurs['appellation'] != null} ? 'appellation-cuvee-erreur'">
+                        <datalist id="liste-appellations">
+                            <option th:each="a : ${appellations}" th:value="${a}"></option>
+                        </datalist>
+                        <p th:if="${erreurs['appellation'] != null}" id="appellation-cuvee-erreur" class="erreur"
+                           th:text="${erreurs['appellation']}">Appellation inconnue</p>
+                    </div>
+
+                    <fieldset class="champ">
+                        <legend>Couleur</legend>
+                        <div class="segments">
+                            <label th:each="c : ${ {'ROUGE','BLANC','ROSE','EFFERVESCENT','MOELLEUX','LIQUOREUX'} }">
+                                <input type="radio" name="couleur" th:value="${c}" th:checked="${f.couleur == c}">
+                                <span><i class="robe" th:classappend="${'robe-' + #strings.toLowerCase(c)}"></i><span
+                                        th:text="${c == 'ROSE'} ? 'Rosé' : (${c == 'EFFERVESCENT'} ? 'Effervescent' : ${#strings.capitalize(#strings.toLowerCase(c))})">Rouge</span></span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <div class="champ" th:classappend="${erreurs['description'] != null} ? 'champ-invalide'">
+                        <label for="description">Description <span class="facultatif">facultatif</span></label>
+                        <textarea id="description" name="description" rows="3" maxlength="2000" th:text="${f.description}"></textarea>
+                        <p th:if="${erreurs['description'] != null}" class="erreur" th:text="${erreurs['description']}"></p>
+                    </div>
+
+                    <div class="actions">
+                        <button type="submit" class="bouton" th:text="${f.estNouvelle()} ? 'Créer la cuvée' : 'Enregistrer'">Enregistrer</button>
+                        <a class="lien-discret" th:href="@{/admin/domaines/{id}(id=${f.domaineId})}">Annuler</a>
+                    </div>
+                </form>
+
+                <th:block th:unless="${f.estNouvelle()}">
+                    <!-- Millésimes et prix : chaque ligne est un petit formulaire (prix du jour) -->
+                    <section class="rubrique-admin" id="millesimes">
+                        <h2 class="intertitre">Millésimes et prix</h2>
+                        <p class="note">Le prix saisi devient le prix affiché. Les prix précédents restent dans l’historique de la fiche.</p>
+                        <p th:if="${millesimes.isEmpty()}" class="vide">Aucun millésime pour l’instant.</p>
+                        <div class="grille-prix" th:unless="${millesimes.isEmpty()}" role="table" aria-label="Millésimes et prix">
+                            <div class="grille-entete" role="row">
+                                <span role="columnheader">Année</span>
+                                <span role="columnheader">Prix d’une bouteille</span>
+                                <span role="columnheader"><span class="visuellement-cache">Actions</span></span>
+                            </div>
+                            <form th:each="m : ${millesimes}" class="grille-ligne" role="row" method="post"
+                                  th:action="@{/admin/cuvees/{id}/prix(id=${f.id})}">
+                                <input type="hidden" name="annee" th:value="${m.annee}">
+                                <span role="cell" class="millesime-annee" th:text="${m.annee}">2019</span>
+                                <span role="cell" class="prix-saisie">
+                                    <label class="saisie-euro">
+                                        <span class="visuellement-cache" th:text="'Prix du millésime ' + ${m.annee}">Prix</span>
+                                        <input name="prix" type="number" min="0.01" step="0.01" inputmode="decimal" required
+                                               th:value="${m.prix}"><span aria-hidden="true">€</span>
+                                    </label>
+                                    <span class="prix-origine" th:if="${m.observeLe != null}"
+                                          th:text="(${m.source == 'DOMAINE'} ? 'domaine' : (${m.source == 'CAVISTE'} ? 'caviste' : 'enchères')) + ', ' + ${#temporals.format(m.observeLe, 'd MMM yyyy')}">domaine, 1 juin 2026</span>
+                                </span>
+                                <span role="cell" class="ligne-actions">
+                                    <button type="submit" class="bouton-petit">Enregistrer</button>
+                                    <button type="submit" class="bouton-petit bouton-danger bouton-icone" formnovalidate
+                                            th:formaction="@{/admin/cuvees/{id}/millesimes/{m}/supprimer(id=${f.id}, m=${m.id})}"
+                                            th:attr="hx-confirm='Supprimer le millésime ' + ${m.annee} + ' et tous ses prix ?',
+                                                     aria-label='Supprimer le millésime ' + ${m.annee}"><svg class="pictogramme" aria-hidden="true"><use href="#i-croix"/></svg></button>
+                                </span>
+                            </form>
+                        </div>
+
+                        <form class="formulaire ajout-millesime" method="post" novalidate th:action="@{/admin/cuvees/{id}/prix(id=${f.id})}">
+                            <h3 class="sous-titre">Ajouter un millésime</h3>
+                            <div class="champs-ligne">
+                                <div class="champ" th:classappend="${erreursPrix['annee'] != null} ? 'champ-invalide'">
+                                    <label for="nouvelle-annee">Année</label>
+                                    <input id="nouvelle-annee" name="annee" type="number" min="1900" step="1" inputmode="numeric"
+                                           required th:value="${nouveauPrix != null} ? ${nouveauPrix.annee}">
+                                    <p th:if="${erreursPrix['annee'] != null}" class="erreur" th:text="${erreursPrix['annee']}"></p>
+                                </div>
+                                <div class="champ" th:classappend="${erreursPrix['prix'] != null} ? 'champ-invalide'">
+                                    <label for="nouveau-prix">Prix d’une bouteille</label>
+                                    <span class="saisie-euro">
+                                        <input id="nouveau-prix" name="prix" type="number" min="0.01" step="0.01" inputmode="decimal"
+                                               required th:value="${nouveauPrix != null} ? ${nouveauPrix.prix}"><span aria-hidden="true">€</span>
+                                    </span>
+                                    <p th:if="${erreursPrix['prix'] != null}" class="erreur" th:text="${erreursPrix['prix']}"></p>
+                                </div>
+                            </div>
+                            <button type="submit" class="bouton bouton-second">
+                                <svg class="pictogramme" aria-hidden="true"><use href="#i-plus"/></svg>Ajouter
+                            </button>
+                        </form>
+                    </section>
+
+                    <!-- Assemblage : de quelles parcelles du domaine vient la cuvée -->
+                    <section class="rubrique-admin" id="assemblage">
+                        <h2 class="intertitre">Assemblage
+                            <span class="intertitre-note" th:unless="${parts.isEmpty()}"
+                                  th:text="'· ' + ${#numbers.formatDecimal(totalParts, 1, 'WHITESPACE', 0, 'COMMA')} + ' % décrits'">· 100 % décrits</span>
+                        </h2>
+                        <p class="note">Les parcelles d’une cuvée la placent aussi sur la carte de recherche.</p>
+                        <p th:if="${parts.isEmpty()}" class="vide">Aucune parcelle renseignée.</p>
+                        <ul class="lignes-admin lignes-compactes" th:unless="${parts.isEmpty()}">
+                            <li th:each="p : ${parts}">
+                                <div class="ligne">
+                                    <span class="ligne-titre" th:text="'Parcelle ' + ${p.reference}">Parcelle A-43</span>
+                                    <span class="ligne-detail" th:text="${p.lieuDit != null} ? ${p.lieuDit} + ' · ' + ${p.commune} : ${p.commune}">Clos de Vougeot · Vougeot</span>
+                                    <span class="part-jauge" aria-hidden="true"><span th:style="'width:' + ${p.partPct} + '%'"></span></span>
+                                    <span class="ligne-compte" th:text="${#numbers.formatDecimal(p.partPct, 1, 'WHITESPACE', 0, 'COMMA')} + ' %'">60 %</span>
+                                    <form method="post" th:action="@{/admin/cuvees/{id}/parts/{p}/supprimer(id=${f.id}, p=${p.parcelleId})}">
+                                        <button type="submit" class="bouton-petit" th:attr="aria-label='Retirer la parcelle ' + ${p.reference} + ' de l’assemblage'">Retirer</button>
+                                    </form>
+                                </div>
+                            </li>
+                        </ul>
+
+                        <p th:if="${parcellesDuDomaine.isEmpty()}" class="aide">
+                            Le domaine n’exploite encore aucune parcelle.
+                            <a th:href="@{'/admin/domaines/' + ${f.domaineId} + '#parcelles'}">Placer ses parcelles sur le cadastre</a>.
+                        </p>
+                        <form th:unless="${parcellesDuDomaine.isEmpty()}" class="formulaire ajout-part" method="post" novalidate
+                              th:action="@{/admin/cuvees/{id}/parts(id=${f.id})}">
+                            <h3 class="sous-titre">Ajouter une parcelle du domaine</h3>
+                            <div class="champs-ligne champs-part">
+                                <div class="champ" th:classappend="${erreursPart['parcelleId'] != null} ? 'champ-invalide'">
+                                    <label for="parcelle">Parcelle</label>
+                                    <select id="parcelle" name="parcelleId" required>
+                                        <option value="">Choisir…</option>
+                                        <optgroup th:each="g : ${parcellesParCommune}" th:label="${g.key}">
+                                            <option th:each="p : ${g.value}" th:value="${p.id}" th:text="${p.libelle}"
+                                                    th:selected="${nouvellePart != null and nouvellePart.parcelleId == p.id}">A-43</option>
+                                        </optgroup>
+                                    </select>
+                                    <p th:if="${erreursPart['parcelleId'] != null}" class="erreur" th:text="${erreursPart['parcelleId']}"></p>
+                                </div>
+                                <div class="champ" th:classappend="${erreursPart['partPct'] != null} ? 'champ-invalide'">
+                                    <label for="part">Part</label>
+                                    <span class="saisie-euro">
+                                        <input id="part" name="partPct" type="number" min="0.01" max="100" step="0.01" inputmode="decimal"
+                                               required th:value="${nouvellePart != null} ? ${nouvellePart.partPct}"><span aria-hidden="true">%</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <p th:if="${erreursPart['partPct'] != null}" class="erreur" role="alert" th:text="${erreursPart['partPct']}"></p>
+                            <button type="submit" class="bouton bouton-second">
+                                <svg class="pictogramme" aria-hidden="true"><use href="#i-plus"/></svg>Ajouter à l’assemblage
+                            </button>
+                        </form>
+                    </section>
+
+                    <section class="rubrique-admin zone-danger">
+                        <h2 class="intertitre">Supprimer la cuvée</h2>
+                        <p class="note">Ses millésimes, ses prix et son assemblage seront supprimés avec elle.</p>
+                        <form method="post" th:action="@{/admin/cuvees/{id}/supprimer(id=${f.id})}"
+                              th:attr="hx-confirm='Supprimer définitivement « ' + ${f.nom} + ' » et tous ses millésimes ?'">
+                            <button type="submit" class="bouton bouton-danger">Supprimer cette cuvée</button>
+                        </form>
+                    </section>
+                </th:block>
+            </section>
+
+            <!-- ================= Règles d'accord ================= -->
+            <section th:if="${vue == 'regles'}" class="vue">
+                <p class="surtitre">Accords mets et vins</p>
+                <h1 class="titre">Règles d’accord</h1>
+                <p class="chapeau">Chaque règle ajoute des points à un accord (poids positif) ou en retire (poids négatif), et
+                    sa phrase est montrée au visiteur. Les modifications valent dès l’enregistrement.</p>
+                <p class="aide">Les comparaisons entre le vin et le plat (puissance, sucre au dessert, acidité face au gras,
+                    terroir) et l’avis des visiteurs sont calculés par le programme : ils ne figurent pas ici.</p>
+
+                <ul class="regles">
+                    <li th:each="r : ${regles}" th:id="|regle-${r.id}|" class="regle"
+                        th:classappend="${!r.active} ? 'regle-inactive'"
+                        th:with="enErreur=${regleEnErreur != null and regleEnErreur == r.id},
+                                 poids=${enErreur ? saisieRegle.poids : r.poids},
+                                 phrase=${enErreur ? saisieRegle.explication : r.explication},
+                                 active=${enErreur ? saisieRegle.estActive() : r.active}">
+                        <form class="formulaire" method="post" th:action="@{/admin/regles/{id}(id=${r.id})}">
+                            <input type="hidden" name="id" th:value="${r.id}">
+                            <input type="hidden" name="version" th:value="${r.version}">
+                            <div class="regle-entete">
+                                <p class="regle-condition">
+                                    <span class="regle-cote">Vin</span> <span th:text="${r.conditionVin()}">tanins ≥ 4</span>
+                                    <span class="regle-cote">Plat</span> <span th:text="${r.conditionPlat()}">protéine : poisson</span>
+                                </p>
+                                <code class="regle-code" th:text="${r.code}">TANINS_POISSON</code>
+                            </div>
+                            <div class="regle-champs">
+                                <div class="champ champ-poids" th:classappend="${enErreur and erreursRegle.get('poids') != null} ? 'champ-invalide'">
+                                    <label th:for="|poids-${r.id}|">Poids</label>
+                                    <input th:id="|poids-${r.id}|" name="poids" type="number" step="0.5" min="-5" max="5" required
+                                           th:value="${poids != null} ? ${poids.stripTrailingZeros().toPlainString()} : ''"
+                                           th:attr="aria-invalid=${enErreur and erreursRegle.get('poids') != null} ? 'true'"
+                                           th:autofocus="${enErreur and erreursRegle.get('poids') != null}">
+                                    <p th:if="${enErreur and erreursRegle.get('poids') != null}" class="erreur" th:text="${erreursRegle.get('poids')}">Entre −5 et 5</p>
+                                </div>
+                                <div class="champ champ-phrase" th:classappend="${enErreur and erreursRegle.get('explication') != null} ? 'champ-invalide'">
+                                    <label th:for="|phrase-${r.id}|">Phrase montrée au visiteur</label>
+                                    <textarea th:id="|phrase-${r.id}|" name="explication" rows="2" maxlength="240" required
+                                              th:autofocus="${enErreur and erreursRegle.get('poids') == null and erreursRegle.get('explication') != null}"
+                                              th:text="${phrase}">Des tanins fermes et du poisson…</textarea>
+                                    <p th:if="${enErreur and erreursRegle.get('explication') != null}" class="erreur" th:text="${erreursRegle.get('explication')}">Obligatoire</p>
+                                </div>
+                            </div>
+                            <div class="regle-pied">
+                                <label class="case">
+                                    <input type="checkbox" name="active" value="true" th:checked="${active}">
+                                    <span>Active</span>
+                                </label>
+                                <span class="regle-date" th:if="${r.modifieeLe != null}"
+                                      th:text="'modifiée le ' + ${#temporals.format(r.modifieeLe, 'd MMM yyyy')}">modifiée le 10 déc. 2026</span>
+                                <button type="submit" class="bouton bouton-second">Enregistrer</button>
+                            </div>
+                        </form>
+                    </li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+</main>
+
+<!-- ================= Fragments réutilisés par le panneau (jamais affichés ici) ================= -->
+<th:block th:if="false">
+
+<!-- Champ de saisie avec son libellé, son message d'erreur et les attributs ARIA qui les relient -->
+<div th:fragment="saisie(champ, libelle, valeur, type, aide, obligatoire)" class="champ"
+     th:classappend="${erreurs.get(champ) != null} ? 'champ-invalide'">
+    <label th:for="${champ}">
+        <span th:text="${libelle}">Nom</span>
+        <span th:unless="${obligatoire}" class="facultatif">facultatif</span>
+    </label>
+    <input th:id="${champ}" th:name="${champ}" th:type="${type}" th:value="${valeur}" th:required="${obligatoire}"
+           th:attr="aria-invalid=${erreurs.get(champ) != null} ? 'true',
+                    aria-describedby=${erreurs.get(champ) != null} ? ${champ + '-erreur'}">
+    <p th:if="${erreurs.get(champ) != null}" th:id="${champ + '-erreur'}" class="erreur" th:text="${erreurs.get(champ)}">Obligatoire</p>
+</div>
+
+<!-- Une parcelle exploitée, avec son bouton « Retirer » -->
+<th:block th:fragment="ligneExploitation(e, domaine, appellation)">
+    <div class="ligne">
+        <span class="ligne-titre" th:text="'Parcelle ' + ${e.reference}">Parcelle A-43</span>
+        <span class="ligne-detail" th:text="${e.lieuDit != null} ? ${e.lieuDit} + ' · ' + ${e.commune} : ${e.commune}">Clos de Vougeot · Vougeot</span>
+        <span class="ligne-compte" th:text="${#numbers.formatDecimal(e.surfaceHa, 1, 'WHITESPACE', 2, 'COMMA')} + ' ha · depuis ' + ${#temporals.format(e.depuis, 'yyyy')}">2,55 ha · depuis 2012</span>
+        <form method="post" th:action="@{/admin/domaines/{d}/parcelles/{p}/terminer(d=${domaine}, p=${e.parcelleId}, appellation=${appellation})}">
+            <button type="submit" class="bouton-petit" th:attr="aria-label='Retirer la parcelle ' + ${e.reference}">Retirer</button>
+        </form>
+    </div>
+</th:block>
+</th:block>
+
+</body>
+</html>

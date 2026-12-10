@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Parcelle — atlas du vignoble français</title>
+    <meta name="theme-color" content="#08110e">
+    <!-- Retour arrière = rechargement depuis le serveur : la carte est toujours reconstruite proprement -->
+    <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
+    <link rel="icon" th:href="@{/img/marque.svg}" type="image/svg+xml">
+    <link rel="stylesheet" th:href="@{/webjars/maplibre-gl/dist/maplibre-gl.css}">
+    <link rel="stylesheet" th:href="@{/css/parcelle.css}">
+    <script defer th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
+    <script type="module" th:src="@{/js/carte.js}"></script>
+</head>
+<body>
+
+<!-- Pictogrammes (traits, 24 px) : déclarés une fois, réutilisés partout avec <use> -->
+<svg xmlns="http://www.w3.org/2000/svg" class="planche" aria-hidden="true" th:fragment="pictogrammes">
+    <symbol id="i-repere" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
+    <symbol id="i-rangs" viewBox="0 0 24 24"><path d="M3 18c4-1 7-4 9-9M7 20c4-1.5 7-5 9-10M12 21c3.5-1.5 6-5 7.5-9M3 13c3-.8 5-2.6 6.5-5"/></symbol>
+    <symbol id="i-grappe" viewBox="0 0 24 24"><path d="M12 3v3M12 6c1.5-2 4-2.5 5-2"/><circle cx="9" cy="9" r="2.2"/><circle cx="15" cy="9" r="2.2"/><circle cx="12" cy="12.5" r="2.2"/><circle cx="8" cy="14" r="2.2"/><circle cx="16" cy="14" r="2.2"/><circle cx="12" cy="17.5" r="2.2"/></symbol>
+    <symbol id="i-domaine" viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-5h6v5M12 5V2.5"/></symbol>
+    <symbol id="i-bouteille" viewBox="0 0 24 24"><path d="M10 2.5h4M10.5 2.5v5c-2 1-3 2.6-3 4.5v8.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V12c0-1.9-1-3.5-3-4.5v-5"/><path d="M7.5 13.5h9"/></symbol>
+    <symbol id="i-fleche" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-loupe" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></symbol>
+    <symbol id="i-croix" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></symbol>
+    <symbol id="i-verre" viewBox="0 0 24 24"><path d="M7 3h10l-.6 6a4.4 4.4 0 0 1-8.8 0z M12 13.5V20M8 20.5h8M7.4 7.5h9.2"/></symbol>
+    <symbol id="i-cle" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3M16.5 6.5l2.5 2.5M14 9l2 2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-sortie" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></symbol>
+</svg>
+
+<header class="entete" th:fragment="entete">
+    <a class="marque" th:href="@{/}" aria-label="Parcelle, retour à la carte de France">
+        <svg class="marque-signe" viewBox="0 0 40 32" aria-hidden="true">
+            <path d="M4 8.5 21 3l15 6.5-3 18L6 29z" class="marque-parcelle"/>
+            <path d="M8 24c8-1.5 15-6.5 19-15M13 27c7-2 13-7 17-14.5M9 17.5c5.5-1.5 10-5 12.5-10" class="marque-rangs"/>
+        </svg>
+        <span class="marque-nom">Parcelle</span>
+    </a>
+    <span class="entete-devise">Un atlas du vignoble français</span>
+    <nav class="entete-nav" aria-label="Navigation principale">
+        <a th:href="@{/}">Carte</a>
+        <a th:href="@{/recherche}" th:attr="aria-current=${recherche != null} ? 'page'">
+            <svg class="pictogramme" aria-hidden="true"><use href="#i-loupe"/></svg>Rechercher
+        </a>
+        <a th:href="@{/accords}" th:attr="aria-current=${espaceAccords} ? 'page'">
+            <svg class="pictogramme" aria-hidden="true"><use href="#i-verre"/></svg>Accords
+        </a>
+        <a th:if="${administrateur}" th:href="@{/admin}" th:attr="aria-current=${espaceAdmin} ? 'page'">
+            <svg class="pictogramme" aria-hidden="true"><use href="#i-cle"/></svg>Administration
+        </a>
+    </nav>
+    <form th:if="${administrateur}" class="entete-sortie" method="post" th:action="@{/deconnexion}">
+        <button type="submit" class="lien-discret">
+            <svg class="pictogramme" aria-hidden="true"><use href="#i-sortie"/></svg>Se déconnecter
+        </button>
+    </form>
+    <p class="entete-mention">
+        <span class="point-vert" aria-hidden="true"></span>
+        Aires INAO et cadastre réels · domaines et prix fictifs
+    </p>
+</header>
+
+<main class="disposition">
+    <div id="carte" class="carte" role="application" aria-label="Carte du vignoble : cliquez une zone pour y descendre"></div>
+    <div id="infobulle" class="infobulle" hidden></div>
+    <div class="legende-carte" id="legende-parcelles" hidden>
+        <span><i class="cle cle-exploitee"></i>Exploitée par un domaine référencé</span>
+        <span><i class="cle cle-libre"></i>Autre parcelle</span>
+        <span><i class="cle cle-choisie"></i>Sélectionnée</span>
+    </div>
+
+    <!-- hx-boost : chaque lien du panneau ne recharge que le panneau, et l'adresse suit.
+         hx-history-elt : au retour arrière, HTMX ne restaure que le panneau (la carte reste vivante). -->
+    <div class="cadre-panneau" hx-history-elt hx-boost="true" hx-target="#panneau" hx-swap="outerHTML"
+         hx-indicator="#panneau">
+
+        <aside id="panneau" class="panneau" th:fragment="panneau" aria-live="polite"
+               th:attr="data-carte=${adresseCarte} ?: (${zone != null} ? @{/api/zones/{id}/carte.geojson(id=${zone.id})} : @{/api/zones/racines.geojson}),
+                        data-mode=${recherche != null} ? 'recherche' : 'navigation',
+                        data-zones=${recherche != null} ? ${#strings.listJoin(recherche.zones, ',')} : '',
+                        data-vue-incluse=${vueIncluse} ?: false,
+                        data-zone=${zone != null} ? ${zone.id} : '',
+                        data-parcelles=${coucheParcelles} ?: '',
+                        data-selection=${parcelleSelectionnee} ?: ''">
+
+            <nav class="fil" aria-label="Fil d'Ariane">
+                <a th:href="@{/}" th:classappend="${#lists.isEmpty(fil) and fiche == null and ficheParcelle == null and recherche == null} ? 'actif'"
+                   th:attr="aria-current=${#lists.isEmpty(fil) and fiche == null and ficheParcelle == null and recherche == null} ? 'page'">France</a>
+                <a th:if="${recherche != null}" th:href="@{/recherche}" class="actif" aria-current="page">Recherche</a>
+                <a th:each="z, etat : ${fil}" th:href="@{/zones/{id}(id=${z.id})}" th:text="${z.libelle}"
+                   th:classappend="${etat.last and fiche == null and ficheParcelle == null} ? 'actif'"
+                   th:attr="aria-current=${etat.last and fiche == null and ficheParcelle == null} ? 'page'">Bourgogne</a>
+            </nav>
+
+            <!-- ================= Recherche (étape ii) ================= -->
+            <section th:if="${recherche != null}" class="vue recherche" th:with="r=${recherche}">
+                <h1 class="titre">Rechercher un vin</h1>
+
+                <!-- Chaque modification relance la recherche (après une courte pause de frappe) et ne remplace
+                     que la liste des résultats : le champ en cours de saisie garde le focus. -->
+                <form id="formulaire-recherche" class="formulaire" th:action="@{/recherche}" method="get" role="search"
+                      hx-get="/recherche" hx-trigger="input changed delay:400ms, change, submit"
+                      hx-sync="this:replace" hx-target="#resultats" hx-select="#resultats" hx-swap="outerHTML"
+                      hx-push-url="true" hx-indicator="#resultats">
+
+                    <div class="champ">
+                        <label for="texte">Appellation, domaine ou cuvée</label>
+                        <div class="saisie-icone">
+                            <svg class="pictogramme" aria-hidden="true"><use href="#i-loupe"/></svg>
+                            <input id="texte" name="texte" type="search" list="liste-appellations" autocomplete="off"
+                                   placeholder="ex. Gevrey-Chambertin" th:value="${r.texte}">
+                        </div>
+                        <datalist id="liste-appellations">
+                            <option th:each="a : ${appellations}" th:value="${a}"></option>
+                        </datalist>
+                    </div>
+
+                    <div class="champs-ligne">
+                        <div class="champ">
+                            <label for="annee">Millésime</label>
+                            <select id="annee" name="annee">
+                                <option value="">Tous</option>
+                                <option th:each="m : ${millesimes}" th:value="${m}" th:text="${m}"
+                                        th:selected="${r.annee != null and r.annee == m}">2019</option>
+                            </select>
+                        </div>
+                        <div class="champ">
+                            <label for="tri">Trier par</label>
+                            <select id="tri" name="tri">
+                                <option th:each="t : ${tris}" th:value="${t.name()}" th:text="${t.libelle()}"
+                                        th:selected="${r.tri == t}">Prix croissant</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <fieldset class="champ">
+                        <legend>Prix d’une bouteille</legend>
+                        <div class="fourchette">
+                            <label class="saisie-euro"><span class="visuellement-cache">Prix minimum</span>
+                                <input name="prixMin" type="number" min="0" step="1" inputmode="numeric" placeholder="min"
+                                       th:value="${r.prixMin}"><span aria-hidden="true">€</span></label>
+                            <span class="tiret" aria-hidden="true">–</span>
+                            <label class="saisie-euro"><span class="visuellement-cache">Prix maximum</span>
+                                <input name="prixMax" type="number" min="0" step="1" inputmode="numeric" placeholder="max"
+                                       th:value="${r.prixMax}"><span aria-hidden="true">€</span></label>
+                        </div>
+                        <div class="raccourcis" aria-label="Fourchettes courantes">
+                            <button type="button" data-prix-min="" data-prix-max="30">Moins de 30 €</button>
+                            <button type="button" data-prix-min="30" data-prix-max="100">30 – 100 €</button>
+                            <button type="button" data-prix-min="100" data-prix-max="300">100 – 300 €</button>
+                            <button type="button" data-prix-min="300" data-prix-max="">Plus de 300 €</button>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="champ">
+                        <legend>Couleur</legend>
+                        <div class="segments">
+                            <label><input type="radio" name="couleur" value="" th:checked="${r.couleur == null}"><span>Toutes</span></label>
+                            <label><input type="radio" name="couleur" value="ROUGE" th:checked="${r.couleur == 'ROUGE'}"><span><i class="robe robe-rouge"></i>Rouge</span></label>
+                            <label><input type="radio" name="couleur" value="BLANC" th:checked="${r.couleur == 'BLANC'}"><span><i class="robe robe-blanc"></i>Blanc</span></label>
+                            <label><input type="radio" name="couleur" value="ROSE" th:checked="${r.couleur == 'ROSE'}"><span><i class="robe robe-rose"></i>Rosé</span></label>
+                        </div>
+                    </fieldset>
+
+                    <!-- Périmètre : les zones choisies sur la carte, conservées d'une requête à l'autre -->
+                    <fieldset class="champ">
+                        <legend>Périmètre</legend>
+                        <input th:each="z : ${r.zones}" type="hidden" name="zone" th:value="${z}">
+                        <input th:if="${zoneVue != null}" type="hidden" name="vue" th:value="${zoneVue.id}">
+                        <p th:if="${#lists.isEmpty(perimetre)}" class="aide">
+                            Toute la France. <strong>Cliquez des zones sur la carte</strong> pour limiter la recherche.
+                        </p>
+                        <ul th:unless="${#lists.isEmpty(perimetre)}" class="jetons">
+                            <li th:each="z : ${perimetre}">
+                                <span th:text="${z.libelle}">Côte de Nuits</span>
+                                <a th:href="@{/recherche(texte=${r.texte}, annee=${r.annee}, prixMin=${r.prixMin}, prixMax=${r.prixMax}, couleur=${r.couleur}, zone=${r.zones}, vue=${zoneVue?.id}, basculer=${z.id})}"
+                                   th:attr="aria-label='Retirer ' + ${z.libelle} + ' du périmètre'">
+                                    <svg class="pictogramme" aria-hidden="true"><use href="#i-croix"/></svg>
+                                </a>
+                            </li>
+                        </ul>
+                        <nav class="fil-carte" aria-label="Niveau affiché sur la carte">
+                            <span>Carte :</span>
+                            <a th:href="@{/recherche(texte=${r.texte}, annee=${r.annee}, prixMin=${r.prixMin}, prixMax=${r.prixMax}, couleur=${r.couleur}, zone=${r.zones})}">France</a>
+                            <a th:each="z : ${filVue}"
+                               th:href="@{/recherche(texte=${r.texte}, annee=${r.annee}, prixMin=${r.prixMin}, prixMax=${r.prixMax}, couleur=${r.couleur}, zone=${r.zones}, vue=${z.id})}"
+                               th:text="${z.libelle}">Bourgogne</a>
+                        </nav>
+                    </fieldset>
+
+                    <noscript><button type="submit" class="bouton">Rechercher</button></noscript>
+                    <a th:if="${r.aDesFiltres()}" th:href="@{/recherche}" class="lien-discret">Effacer tous les critères</a>
+                </form>
+
+                <section id="resultats" class="resultats" aria-live="polite">
+                    <h2 class="intertitre">
+                        <span th:text="${#numbers.formatInteger(resultats.total, 1, 'WHITESPACE')}">1 824</span>
+                        <span th:text="${resultats.total > 1} ? 'bouteilles' : 'bouteille'">bouteilles</span>
+                    </h2>
+                    <div th:if="${resultats.total == 0}" class="vide">
+                        <p>Aucun vin ne correspond à ces critères.</p>
+                        <p class="note">Élargissez la fourchette de prix, choisissez « Tous » les millésimes ou retirez une zone du périmètre.</p>
+                    </div>
+                    <ul class="vins vins-resultats">
+                        <li th:each="v : ${resultats.lignes}">
+                            <a th:href="@{/cuvees/{id}(id=${v.cuveeId})}">
+                                <i class="robe" th:classappend="${'robe-' + #strings.toLowerCase(v.couleur)}" aria-hidden="true"></i>
+                                <span class="vin-nom">
+                                    <span th:text="${v.cuveeNom}">Clos de Vougeot</span>
+                                    <span class="millesime" th:text="${v.annee}">2019</span>
+                                </span>
+                                <span class="vin-domaine" th:text="${v.domaineNom} + ' · ' + ${v.appellationNom}">Domaine Berelier · Clos de Vougeot</span>
+                                <span class="vin-prix" th:text="${v.prix != null} ? ${#numbers.formatDecimal(v.prix, 1, 'WHITESPACE', 0, 'COMMA')} + ' €' : '—'">332 €</span>
+                            </a>
+                        </li>
+                    </ul>
+                    <a th:if="${resultats.aUneSuite() and !r.maximumAtteint()}" class="bouton bouton-second"
+                       th:href="${adressePlus}" hx-select="#resultats" hx-target="#resultats" hx-swap="outerHTML" hx-push-url="true"
+                       th:text="'Afficher les suivants (' + ${resultats.lignes.size()} + ' sur ' + ${#numbers.formatInteger(resultats.total, 1, 'WHITESPACE')} + ')'">Afficher les suivants</a>
+                </section>
+            </section>
+
+            <!-- ================= Accueil : la France ================= -->
+            <section th:if="${zone == null and fiche == null and ficheParcelle == null and recherche == null}" class="vue">
+                <p class="surtitre">Atlas du vignoble français</p>
+                <h1 class="titre-une">Le vignoble français, <em>parcelle</em> par parcelle.</h1>
+                <p class="chapeau">Descendez de la région jusqu’à la parcelle cadastrale, et remontez à l’origine de chaque cuvée.</p>
+
+                <dl class="chiffres" th:if="${chiffres != null}">
+                    <div>
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-repere"/></svg>
+                        <dt>Régions viticoles</dt>
+                        <dd th:text="${#numbers.formatInteger(chiffres.regions, 1, 'WHITESPACE')}">12</dd>
+                    </div>
+                    <div>
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-rangs"/></svg>
+                        <dt>Appellations</dt>
+                        <dd th:text="${#numbers.formatInteger(chiffres.appellations, 1, 'WHITESPACE')}">1 260</dd>
+                    </div>
+                    <div>
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-grappe"/></svg>
+                        <dt>Parcelles</dt>
+                        <dd th:text="${#numbers.formatInteger(chiffres.parcelles, 1, 'WHITESPACE')}">18 144</dd>
+                    </div>
+                </dl>
+
+                <h2 class="intertitre">Choisissez une région</h2>
+                <ul class="zones">
+                    <li th:each="e : ${enfants}">
+                        <a th:href="@{/zones/{id}(id=${e.id})}" th:attr="data-zone-id=${e.id}">
+                            <i class="teinte" aria-hidden="true"></i>
+                            <span class="zone-nom" th:text="${e.libelle}">Bourgogne</span>
+                            <svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+
+            <!-- ================= Une zone ================= -->
+            <section th:if="${zone != null and fiche == null and ficheParcelle == null}" class="vue">
+                <p class="surtitre" th:text="${zone.niveauLisible()}">Région</p>
+                <h1 class="titre" th:text="${zone.libelle}">Bourgogne</h1>
+
+                <dl class="chiffres chiffres-compacts">
+                    <div th:unless="${#lists.isEmpty(enfants)}">
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-repere"/></svg>
+                        <dt th:text="${#lists.size(enfants) > 1} ? 'Zones' : 'Zone'">Zones</dt>
+                        <dd th:text="${#lists.size(enfants)}">5</dd>
+                    </div>
+                    <div>
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-bouteille"/></svg>
+                        <dt th:text="${#lists.size(cuvees) > 1} ? 'Vins' : 'Vin'">Vins</dt>
+                        <dd th:text="${#lists.size(cuvees)}">111</dd>
+                    </div>
+                    <div th:if="${nbParcelles != null and nbParcelles > 0}">
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-rangs"/></svg>
+                        <dt>Parcelles</dt>
+                        <dd th:text="${#numbers.formatInteger(nbParcelles, 1, 'WHITESPACE')}">163</dd>
+                    </div>
+                </dl>
+
+                <a class="bouton bouton-second" th:href="@{/recherche(zone=${zone.id}, vue=${zone.aEnfants} ? ${zone.id} : null)}">
+                    <svg class="pictogramme" aria-hidden="true"><use href="#i-loupe"/></svg>
+                    <span th:text="'Chercher un vin dans ' + ${zone.libelle}">Chercher un vin dans la zone</span>
+                </a>
+
+                <p th:if="${coucheParcelles != null}" class="consigne">
+                    <svg class="pictogramme" aria-hidden="true"><use href="#i-repere"/></svg>
+                    <span>Cliquez une parcelle sur la carte pour voir qui l’exploite et les vins qui en sont issus.</span>
+                </p>
+
+                <section th:unless="${#lists.isEmpty(enfants)}">
+                    <h2 class="intertitre">Dans cette zone</h2>
+                    <ul class="zones">
+                        <li th:each="e : ${enfants}">
+                            <a th:href="@{/zones/{id}(id=${e.id})}" th:attr="data-zone-id=${e.id}">
+                                <i class="teinte" aria-hidden="true"></i>
+                                <span class="zone-nom" th:text="${e.libelle}">Côte de Nuits</span>
+                                <span class="niveau" th:text="${e.niveauLisible()}">Sous-région</span>
+                                <svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+                            </a>
+                        </li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2 class="intertitre">Vins de la zone</h2>
+                    <p th:if="${#lists.isEmpty(cuvees)}" class="vide">Aucune cuvée n’est encore référencée ici.</p>
+                    <ul class="vins">
+                        <li th:each="c : ${cuvees}">
+                            <a th:href="@{/cuvees/{id}(id=${c.cuveeId})}">
+                                <i class="robe" th:classappend="${'robe-' + #strings.toLowerCase(c.couleur)}" aria-hidden="true"></i>
+                                <span class="vin-nom" th:text="${c.cuveeNom}">Clos de Vougeot</span>
+                                <span class="vin-domaine" th:text="${c.domaineNom} + ' · ' + ${c.appellationNom}">Domaine Berelier · Clos de Vougeot</span>
+                                <span class="vin-prix"
+                                      th:text="${c.prixMin != null} ? ${#numbers.formatDecimal(c.prixMin, 1, 'WHITESPACE', 0, 'COMMA')} + ' – ' + ${#numbers.formatDecimal(c.prixMax, 1, 'WHITESPACE', 0, 'COMMA')} + ' €' : ''">332 – 499 €</span>
+                            </a>
+                        </li>
+                    </ul>
+                </section>
+            </section>
+
+            <!-- ================= Fiche d'une cuvée ================= -->
+            <article th:if="${fiche != null}" class="vue fiche-cuvee" th:with="courbe=${fiche.courbe()}">
+                <div class="cuvee-tete">
+                    <!-- Étiquette générée : aucune image d'étiquette réelle (œuvres protégées) -->
+                    <figure class="etiquette" aria-hidden="true">
+                        <span class="etiquette-domaine" th:text="${fiche.domaineNom}">Domaine Berelier</span>
+                        <span class="etiquette-filet"></span>
+                        <span class="etiquette-nom" th:text="${fiche.nom}">Clos de Vougeot</span>
+                        <span class="etiquette-type" th:text="${fiche.typeAppellationLisible()}">Grand cru</span>
+                        <span class="etiquette-aoc" th:text="'Appellation ' + ${fiche.appellationNom} + ' contrôlée'">Appellation Clos de Vougeot contrôlée</span>
+                        <span class="etiquette-pied">Mis en bouteille au domaine · 75 cl</span>
+                    </figure>
+                    <div>
+                        <p class="badge" th:text="${fiche.typeAppellationLisible()}">Grand cru</p>
+                        <h1 class="titre" th:text="${fiche.nom}">Clos de Vougeot</h1>
+                        <p class="sous-titre" th:text="'Appellation ' + ${fiche.appellationNom} + ' contrôlée'">Appellation Clos de Vougeot contrôlée</p>
+                        <p class="robe-texte">
+                            <i class="robe" th:classappend="${'robe-' + #strings.toLowerCase(fiche.couleur)}" aria-hidden="true"></i>
+                            <span th:text="${#strings.capitalize(#strings.toLowerCase(fiche.couleur))}">Rouge</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="encarts">
+                    <div class="encart">
+                        <svg class="pictogramme" aria-hidden="true"><use href="#i-domaine"/></svg>
+                        <div>
+                            <p class="encart-titre" th:text="${fiche.domaineNom}">Domaine Berelier</p>
+                            <address>
+                                <span th:if="${fiche.adresse != null}" th:text="${fiche.adresse} + ', '">23, rue de la Croix, </span>
+                                <span th:text="${fiche.codePostal} + ' ' + ${fiche.commune}">21640 Vougeot</span>
+                            </address>
+                        </div>
+                    </div>
+                    <div class="encart encart-prix" th:if="${fiche.prixMin() != null}">
+                        <p class="encart-etiquette">Prix selon le millésime</p>
+                        <p class="prix-fort">
+                            <span th:text="${#numbers.formatDecimal(fiche.prixMin(), 1, 'WHITESPACE', 0, 'COMMA')}">332</span>
+                            <span th:if="${fiche.prixMin().compareTo(fiche.prixMax()) != 0}"
+                                  th:text="'– ' + ${#numbers.formatDecimal(fiche.prixMax(), 1, 'WHITESPACE', 0, 'COMMA')}">– 499</span>&nbsp;€
+                        </p>
+                    </div>
+                </div>
+
+                <section th:unless="${courbe.estVide()}">
+                    <h2 class="intertitre">Prix par millésime</h2>
+                    <svg class="courbe" th:attr="viewBox='0 0 ' + ${courbe.largeur()} + ' ' + ${courbe.hauteur()}"
+                         role="img" aria-label="Évolution du prix selon le millésime (détail dans le tableau ci-dessous)">
+                        <defs>
+                            <linearGradient id="degrade-courbe" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="currentColor" stop-opacity=".28"/>
+                                <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+                            </linearGradient>
+                        </defs>
+                        <line class="courbe-base" x1="0" th:attr="y1=${courbe.basY}, y2=${courbe.basY}, x2=${courbe.largeur()}"/>
+                        <path class="courbe-aire" th:attr="d=${courbe.aire}"/>
+                        <path class="courbe-trace" th:attr="d=${courbe.trace}"/>
+                        <g th:each="p : ${courbe.points}">
+                            <circle class="courbe-point" r="3.2" th:attr="cx=${p.x}, cy=${p.y}">
+                                <title th:text="${p.annee} + ' : ' + ${#numbers.formatDecimal(p.prix, 1, 'WHITESPACE', 0, 'COMMA')} + ' €'">2019 : 332 €</title>
+                            </circle>
+                            <text class="courbe-valeur" text-anchor="middle"
+                                  th:if="${p.prix.compareTo(fiche.prixMax()) == 0 or p.prix.compareTo(fiche.prixMin()) == 0}"
+                                  th:attr="x=${p.x}, y=${p.prix.compareTo(fiche.prixMax()) == 0} ? ${p.y - 9} : ${p.y + 17}"
+                                  th:text="${#numbers.formatDecimal(p.prix, 1, 'WHITESPACE', 0, 'COMMA')} + ' €'">499 €</text>
+                            <text class="courbe-annee" text-anchor="middle" th:attr="x=${p.x}, y=${courbe.basY + 16}" th:text="${p.annee}">2019</text>
+                        </g>
+                    </svg>
+                </section>
+
+                <details class="detail-millesimes">
+                    <summary>
+                        <svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+                        Tous les millésimes <span class="compte" th:text="${#lists.size(fiche.millesimes)}">8</span>
+                    </summary>
+                    <table class="prix">
+                        <thead><tr><th scope="col">Millésime</th><th scope="col">Prix</th><th scope="col">Relevé</th></tr></thead>
+                        <tbody>
+                        <tr th:each="m : ${fiche.millesimes}">
+                            <th scope="row" th:text="${m.annee}">2019</th>
+                            <td class="nombre" th:text="${m.prix != null} ? ${#numbers.formatDecimal(m.prix, 1, 'WHITESPACE', 2, 'COMMA')} + ' €' : '—'">332,00 €</td>
+                            <td class="releve" th:text="${m.source != null} ? ${#strings.toLowerCase(m.source)} + ', ' + ${#temporals.format(m.observeLe, 'MMM yyyy')} : ''">caviste, oct. 2026</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <p class="note">Bouteille de 75 cl, dernière observation connue.</p>
+                </details>
+
+                <!-- Étape (iii) : les plats qui s'accordent avec ce vin -->
+                <section th:unless="${#lists.isEmpty(platsConseilles)}" class="a-table">
+                    <h2 class="intertitre">À table</h2>
+                    <ul class="plats plats-compacts">
+                        <li th:each="pc : ${platsConseilles}">
+                            <a th:href="@{/accords/plats/{id}(id=${pc.plat.id})}" hx-boost="false">
+                                <span class="plat-nom" th:text="${pc.plat.nom}">Bœuf bourguignon</span>
+                                <span class="plat-description" th:unless="${pc.evaluation.pour().isEmpty()}"
+                                      th:text="${pc.evaluation.pour()[0].texte}">Raison</span>
+                            </a>
+                        </li>
+                    </ul>
+                </section>
+
+                <a th:if="${zone != null}" class="bouton" th:href="@{/zones/{id}(id=${zone.id})}">
+                    <span th:text="${coucheParcelles != null} ? 'Voir les parcelles de l’appellation' : 'Voir l’appellation sur la carte'">Voir les parcelles</span>
+                    <svg class="pictogramme" aria-hidden="true"><use href="#i-fleche"/></svg>
+                </a>
+            </article>
+
+            <!-- ================= Fiche d'une parcelle (étape ii) ================= -->
+            <article th:if="${ficheParcelle != null}" th:with="p=${ficheParcelle}" class="vue fiche-parcelle">
+                <p class="surtitre surtitre-repere">
+                    <svg class="pictogramme" aria-hidden="true"><use href="#i-repere"/></svg>
+                    <span th:text="'Parcelle ' + ${p.referenceCourte()}">Parcelle A-43</span>
+                </p>
+                <h1 class="titre">
+                    <span th:text="${p.commune}">Vougeot</span>
+                    <span class="titre-leger" th:text="'· ' + ${#numbers.formatDecimal(p.surfaceHa, 1, 'WHITESPACE', 2, 'COMMA')} + ' ha'">· 2,55 ha</span>
+                </h1>
+                <p class="sous-titre">
+                    <th:block th:if="${p.terroir != null}">Lieu-dit <strong th:text="${p.terroir}">Le Grand Maupertuis</strong> · </th:block>
+                    <span th:text="'cadastre ' + ${p.referenceLisible()}">cadastre section A n° 43</span>
+                </p>
+
+                <div class="rubrique">
+                    <svg class="pictogramme" aria-hidden="true"><use href="#i-grappe"/></svg>
+                    <div>
+                        <h2 class="rubrique-titre">Appellations</h2>
+                        <!-- L'essentiel d'abord ; les replis régionaux (souvent 6 à 8) sont repliés -->
+                        <ul class="appellations">
+                            <li th:each="a, etat : ${p.appellationsEssentielles()}"
+                                th:classappend="${etat.first} ? 'principale'">
+                                <span th:text="${a.nom}">Clos de Vougeot</span>
+                                <span class="niveau" th:text="${a.typeLisible()}">grand cru</span>
+                            </li>
+                        </ul>
+                        <details class="replis" th:with="regionales=${p.appellationsRegionales()}"
+                                 th:unless="${#lists.isEmpty(p.appellationsRegionales())}">
+                            <summary>
+                                <svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+                                <span th:text="${#lists.size(regionales)} + ' appellations régionales possibles'">6 appellations régionales possibles</span>
+                            </summary>
+                            <ul class="appellations">
+                                <li th:each="a : ${regionales}"><span th:text="${a.nom}">Bourgogne</span></li>
+                            </ul>
+                        </details>
+                    </div>
+                </div>
+
+                <div class="rubrique">
+                    <svg class="pictogramme" aria-hidden="true"><use href="#i-domaine"/></svg>
+                    <div>
+                        <h2 class="rubrique-titre" th:text="${#lists.size(p.exploitants) > 1} ? 'Exploitants' : 'Exploitant'">Exploitant</h2>
+                        <p th:if="${#lists.isEmpty(p.exploitants)}" class="vide">Aucun domaine référencé n’exploite cette parcelle.</p>
+                        <div th:each="e : ${p.exploitants}" class="exploitant">
+                            <p class="encart-titre" th:text="${e.nom}">Domaine Berelier</p>
+                            <address>
+                                <span th:if="${e.adresse != null}" th:text="${e.adresse} + ', '">23, rue de la Croix, </span>
+                                <span th:text="${e.codePostal} + ' ' + ${e.commune}">21640 Vougeot</span>
+                            </address>
+                            <p class="note" th:text="${#numbers.formatDecimal(e.surfaceHa, 1, 'WHITESPACE', 2, 'COMMA')} + ' ha exploités depuis ' + ${e.depuis.year}">2,30 ha exploités depuis 2012</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="rubrique" th:unless="${#lists.isEmpty(p.cuvees)}">
+                    <svg class="pictogramme" aria-hidden="true"><use href="#i-bouteille"/></svg>
+                    <div>
+                        <h2 class="rubrique-titre">Vins issus de cette parcelle</h2>
+                        <ul class="vins vins-parcelle">
+                            <li th:each="c : ${p.cuvees}">
+                                <a th:href="@{/cuvees/{id}(id=${c.cuveeId})}">
+                                    <i class="robe" th:classappend="${'robe-' + #strings.toLowerCase(c.couleur)}" aria-hidden="true"></i>
+                                    <span class="vin-nom" th:text="${c.nom}">Clos de Vougeot</span>
+                                    <span class="vin-domaine" th:text="${c.domaineNom}">Domaine Berelier</span>
+                                    <span class="vin-prix"
+                                          th:text="${c.prixMin != null} ? ${#numbers.formatDecimal(c.prixMin, 1, 'WHITESPACE', 0, 'COMMA')} + ' – ' + ${#numbers.formatDecimal(c.prixMax, 1, 'WHITESPACE', 0, 'COMMA')} + ' €' : ''">332 – 499 €</span>
+                                    <span class="part">
+                                        <span class="part-jauge"><span th:style="'width:' + ${c.partPct} + '%'"></span></span>
+                                        <span th:text="${#numbers.formatDecimal(c.partPct, 1, 0)} + ' % de l’assemblage'">50 % de l’assemblage</span>
+                                    </span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </article>
+        </aside>
+    </div>
+</main>
+</body>
+</html>

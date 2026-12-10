@@ -1,0 +1,16 @@
+# Compilation Maven
+parcelle/target/
+
+# Données publiques téléchargées par donnees/telecharger.ps1 (~260 Mo, se retéléchargent)
+parcelle/donnees/brut/
+
+# Réglages locaux (IDE, outils)
+.claude/
+.idea/
+*.iml
+.vscode/
+
+# Secrets et fichiers locaux
+.env
+.env.*
+*.log

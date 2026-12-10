@@ -1,0 +1,71 @@
+@startuml 04-sequence-accord
+title Parcelle — Séquence : quel vin pour ce plat ? (étape iii)
+autonumber
+skinparam sequenceMessageAlign left
+
+actor Visiteur
+participant "HTMX" as Htmx
+participant "AccordsController" as Ctrl
+participant "AccordDao" as Dao
+participant "AvisDao" as Avis
+participant "Sommelier\n(@Service)" as Som
+collections "CritereAccord\n(RegleParametree,\nComparaisons…)" as Crit
+database "PostgreSQL" as DB
+participant "Thymeleaf" as Tpl
+
+Visiteur -> Htmx : choisit « Bœuf bourguignon »,\nbudget 50 €
+Htmx -> Ctrl : GET /accords/plats/12?prixMax=50
+Ctrl -> Dao : plat(12)
+Dao -> DB : SELECT … FROM plat ⨝ profil_plat
+DB --> Dao
+Dao --> Ctrl : ProfilPlat (record)
+Ctrl -> Avis : bilans(12)
+Avis -> DB : SELECT cuvee_id, count(pour), count(contre)\nFROM avis_accord GROUP BY cuvee_id
+DB --> Avis
+Avis --> Ctrl : Map<cuvée, Bilan>
+Ctrl -> Som : conseiller(plat, couleur, prixMax, 12, bilans)
+
+Som -> Dao : reglesActives()
+Dao -> DB : SELECT … FROM regle_accord WHERE active
+DB --> Dao
+Dao --> Som : List<RegleParametree>
+Som -> Som : critères = règles en base\n+ Comparaisons.toutes()
+
+group 1. Styles conseillés (valables même hors catalogue)
+  Som -> Dao : styles()
+  Dao --> Som : List<Style>
+  loop pour chaque style
+    loop pour chaque critère
+      Som -> Crit : evaluer(profilVin, profilPlat)
+      Crit --> Som : Optional<Raison>\n(phrase + poids)
+    end
+  end
+  Som -> Som : score ≥ 2, un style par région,\n4 au plus ; score < 0 → « À éviter »
+end
+
+group 2. Cuvées du catalogue
+  Som -> Dao : vinsDuCatalogue()
+  Dao -> DB : cuvées avec un prix (mv_recherche)\n⨝ v_profil_effectif
+  DB --> Dao
+  Dao --> Som : List<VinCandidat>
+  loop pour chaque cuvée dans le budget et la couleur
+    Som -> Crit : evaluer(profilVin, profilPlat)
+    Crit --> Som : Optional<Raison>
+    Som -> Som : Evaluation.avec(\nAvisDesVisiteurs.raison(bilan))
+  end
+  Som -> Som : score ≥ 2, tri par score puis prix,\n2 cuvées par appellation, 12 au plus
+end
+
+Som --> Ctrl : Conseil(styles, vins, aEviter, régions)
+Ctrl -> Tpl : "accords :: panneau"\n(data-zones = régions des vins)
+Tpl --> Ctrl : fragment HTML
+Ctrl --> Htmx : 200
+Htmx --> Visiteur : styles, cuvées et raisons ;\nla carte allume les régions
+
+note right of Crit
+  Patron Stratégie : ajouter un principe d'accord =
+  une ligne dans regle_accord (modifiable dans
+  /admin/regles) ou une classe qui implémente
+  CritereAccord. Le Sommelier ne change pas.
+end note
+@enduml

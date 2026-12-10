@@ -1,0 +1,267 @@
+@startuml 02-classes-domaine
+!pragma layout smetana
+title Parcelle — Diagramme de classes du domaine (modèle de données)
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor<<prévu>> #EEEEEE
+  BorderColor<<prévu>> #999999
+  FontColor<<prévu>> #666666
+}
+
+' =========================================================
+package "A. Navigation de la carte" as nav {
+  class ZoneNav {
+    - id : long
+    - libelle : String
+    - slug : String
+    - niveau : NiveauZone
+    - ordre : int
+    - geomSimple : MultiPolygon
+  }
+  enum NiveauZone {
+    REGION
+    SOUS_REGION
+    APPELLATION
+    VILLAGE
+    TERROIR
+  }
+  class FondCarte {
+    - nom : String
+    - geom : MultiPolygon
+  }
+}
+
+' =========================================================
+package "B. Terrain (données ouvertes INAO et cadastre)" as geo {
+  class Appellation {
+    - id : long
+    - nom : String
+    - type : TypeAppellation
+    - aire : MultiPolygon
+  }
+  enum TypeAppellation {
+    REGIONALE
+    SOUS_REGIONALE
+    COMMUNALE
+    PREMIER_CRU
+    GRAND_CRU
+  }
+  class Terroir {
+    - nom : String
+    - type : TypeTerroir
+    - geom : MultiPolygon
+  }
+  enum TypeTerroir {
+    CLIMAT
+    LIEU_DIT
+    COMMUNE
+  }
+  class Parcelle {
+    - id : long
+    - refCadastre : String
+    - surfaceHa : BigDecimal
+    - geom : MultiPolygon
+  }
+}
+
+' =========================================================
+package "C. Métier" as metier {
+  class Domaine {
+    - id : long
+    - nom : String
+    - slug : String
+    - adresse, codePostal, commune : String
+    - position : Point [0..1]
+    - siteWeb : String [0..1]
+    - version : int
+  }
+  class Exploitation <<association>> {
+    - surfaceHa : BigDecimal
+    - depuis : LocalDate
+    - jusqua : LocalDate [0..1]
+  }
+  class Cuvee {
+    - id : long
+    - nom : String
+    - couleur : Couleur
+    - description : String [0..1]
+    - version : int
+  }
+  enum Couleur {
+    ROUGE
+    BLANC
+    ROSE
+    EFFERVESCENT
+    MOELLEUX
+    LIQUOREUX
+  }
+  class CompositionCuvee <<association>> {
+    - partPct : BigDecimal {≤ 100 au total}
+  }
+  class Millesime {
+    - annee : int
+  }
+  class ObservationPrix {
+    - prix : BigDecimal
+    - format : FormatBouteille
+    - source : SourcePrix
+    - observeLe : LocalDate
+  }
+  enum FormatBouteille {
+    DEMI
+    BOUTEILLE
+    MAGNUM
+  }
+  enum SourcePrix {
+    DOMAINE
+    CAVISTE
+    ENCHERES
+  }
+  class Classement <<prévu>> {
+    - systeme : String
+    - niveau : String
+  }
+  class Media <<prévu>> {
+    - type : VIDEO | SON | IMAGE
+    - titre : String
+    - licence : String
+  }
+}
+
+' =========================================================
+package "D. Accords mets et vins" as accords {
+  class StyleDeVin {
+    - couleur : Couleur
+    - zoneSlug : String [0..1]
+    - libelle : String
+    - cepages : String
+    - sucre, acidite, tanins, corps : int {1..5}
+    - aromes : List<String>
+  }
+  class ProfilSensoriel {
+    - sucre, acidite, tanins, corps : int {1..5}
+    - aromes : List<String>
+  }
+  class Plat {
+    - id : long
+    - nom : String
+    - categorie : CategoriePlat
+    - regionSlug : String [0..1]
+  }
+  enum CategoriePlat {
+    ENTREE
+    PLAT
+    FROMAGE
+    DESSERT
+  }
+  class ProfilPlat {
+    - proteine : String
+    - cuisson : String
+    - gras, sucre, intensite : int {1..5}
+  }
+  class RegleAccord {
+    - code : String
+    - vinAttribut, vinOperateur, vinValeur : String
+    - platAttribut, platOperateur, platValeur : String
+    - poids : BigDecimal {≠ 0}
+    - explication : String
+    - active : boolean
+    - version : int
+  }
+  class AvisAccord {
+    - note : int {-1 ou 1}
+    - votant : UUID [0..1]
+    - creeLe : Instant
+  }
+}
+
+' =========================================================
+package "E. Sécurité" as secu {
+  class Utilisateur {
+    - email : String
+    - motDePasseHash : String {BCrypt}
+    - role : Role
+    - actif : boolean
+  }
+  enum Role {
+    MEMBRE
+    PRODUCTEUR
+    ADMIN
+  }
+  class Favori <<prévu>>
+}
+
+' ---------------- Navigation ----------------
+ZoneNav "0..1 parent" -- "* enfants" ZoneNav
+ZoneNav --> NiveauZone
+ZoneNav "*" --> "0..1" Appellation : représente >
+ZoneNav "*" --> "0..1" Terroir : représente >
+ZoneNav "*" -- "*" Appellation : rattache\n(zone_appellation) >
+
+' ---------------- Terrain ----------------
+Parcelle "*" -- "1..*" Appellation : relève de >
+Parcelle "*" --> "0..1" Terroir : fait partie de >
+Appellation --> TypeAppellation
+Terroir --> TypeTerroir
+
+' ---------------- Métier ----------------
+Domaine "*" -- "*" Parcelle
+(Domaine, Parcelle) .. Exploitation
+Domaine "1" *-- "*" Cuvee : produit >
+Cuvee "*" --> "1" Appellation : revendique >
+Cuvee "*" -- "*" Parcelle
+(Cuvee, Parcelle) .. CompositionCuvee
+Cuvee "1" *-- "*" Millesime
+Millesime "1" *-- "*" ObservationPrix
+Cuvee --> Couleur
+ObservationPrix --> FormatBouteille
+ObservationPrix --> SourcePrix
+Classement "*" --> "0..1" Terroir
+Classement "*" --> "0..1" Domaine
+Cuvee "1" o-- "*" Media
+
+' ---------------- Accords ----------------
+Appellation "1" --> "0..1" ProfilSensoriel : profil propre >
+Cuvee "1" --> "0..1" ProfilSensoriel : profil propre >
+Cuvee "*" ..> "1" StyleDeVin : style déduit\n(couleur + zone) >
+Plat "1" *-- "1" ProfilPlat
+Plat --> CategoriePlat
+AvisAccord "*" --> "1" Plat
+AvisAccord "*" --> "1" Cuvee
+AvisAccord "*" --> "0..1" Utilisateur
+
+' ---------------- Sécurité ----------------
+Utilisateur --> Role
+Utilisateur "*" --> "0..1" Domaine : gère >
+Favori "*" --> "1" Utilisateur
+Favori "*" --> "1" Cuvee
+
+note right of Exploitation
+  Le « cru » est un graphe N:N, pas un arbre :
+  Clos de Vougeot = 1 appellation, des dizaines
+  de parcelles, des dizaines de domaines.
+  Une exploitation terminée garde sa date de fin.
+end note
+
+note bottom of ObservationPrix
+  Un prix n'est pas un attribut du vin :
+  c'est une observation datée.
+  Prix courant = la plus récente (v_prix_courant).
+end note
+
+note bottom of StyleDeVin
+  Profil effectif d'une cuvée (vue v_profil_effectif) :
+  son profil propre, sinon celui de son appellation,
+  sinon le style de sa sous-région, de sa région
+  ou de sa couleur (+1 de corps pour un grand cru).
+  Les styles sont des repères de dégustation
+  d'après les cépages des cahiers des charges INAO.
+end note
+
+note as Legende
+  Classes grisées <<prévu>> : tables présentes
+  dans le schéma, pas encore utilisées par l'interface.
+end note
+@enduml

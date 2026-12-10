@@ -1,0 +1,69 @@
+@startuml 05-activite-perimetre
+title Parcelle — Activité : rechercher dans un périmètre choisi à la souris (étape ii)
+
+|Visiteur|
+start
+:Ouvre « Rechercher » (/recherche);
+|Système|
+:Affiche la carte des régions
+et tous les vins avec un prix;
+
+repeat
+  |Visiteur|
+  :Clique une zone sur la carte;
+  |Système|
+  :Perimetre.basculer(zones choisies, zone cliquée);
+  if (Zone déjà choisie ?) then (oui)
+    :La retire;
+  elseif (Zone DANS une zone choisie ?) then (oui)
+    :Restreint : elle remplace
+    la zone qui l'englobe;
+  elseif (Zone qui CONTIENT des zones choisies ?) then (oui)
+    :Elle les remplace
+    (elles y sont déjà incluses);
+  else (aucun lien)
+    :L'ajoute;
+  endif
+  if (La zone choisie a des sous-zones ?) then (oui)
+    :La carte descend dans la zone
+    pour qu'on puisse affiner;
+  else (non)
+  endif
+  :Nouvelle adresse /recherche?zone=…&zone=…
+  (en-tête HX-Push-Url : partageable,
+  bouton « Précédent » respecté);
+repeat while (Affiner le périmètre ?) is (oui) not (non)
+
+|Visiteur|
+fork
+  :Texte : appellation,
+  domaine ou cuvée;
+fork again
+  :Millésime;
+fork again
+  :Fourchette de prix
+  (ou un raccourci de prix);
+fork again
+  :Couleur et tri;
+end fork
+
+|Système|
+:Deux requêtes paramétrées (résultats, total)
+sur la vue
+matérialisée mv_recherche
+(zones, texte, millésime, prix, couleur);
+:Renvoie le panneau : nombre de vins,
+résultats par 30, zones du périmètre
+allumées sur la carte;
+
+|Visiteur|
+if (Un vin l'intéresse ?) then (oui)
+  :Ouvre la fiche de la cuvée
+  (millésimes, prix, plats « À table »);
+  stop
+else (non)
+  :Retire une zone ou un filtre
+  (le reste du périmètre est conservé);
+  stop
+endif
+@enduml

@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: parcelle
+  profiles:
+    default: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/parcelle
+    username: parcelle
+    password: parcelle_dev
+  flyway:
+    locations: classpath:db/migration
+  web:
+    resources:
+      # Fichiers statiques déclarés dans fr.parcelle.web.RessourcesStatiques, sur leurs seuls chemins
+      # (/css, /js, /img, /webjars) ; CSS et JS versionnés par empreinte du contenu, cache d'un an.
+      add-mappings: false
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+

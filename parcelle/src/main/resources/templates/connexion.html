@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connexion — Parcelle</title>
+    <meta name="theme-color" content="#08110e">
+    <meta name="robots" content="noindex">
+    <link rel="icon" th:href="@{/img/marque.svg}" type="image/svg+xml">
+    <link rel="stylesheet" th:href="@{/css/parcelle.css}">
+</head>
+<body>
+
+<svg th:replace="~{carte :: pictogrammes}"></svg>
+<header th:replace="~{carte :: entete}"></header>
+
+<main class="page-connexion">
+    <form class="carte-connexion formulaire" method="post" th:action="@{/connexion}">
+        <p class="surtitre">Espace réservé</p>
+        <h1 class="titre">Administration</h1>
+        <p class="note">Gestion des domaines, des cuvées, des prix et des parcelles exploitées.</p>
+
+        <p th:if="${erreur}" class="avis avis-alerte" role="alert">
+            Email ou mot de passe incorrect.
+        </p>
+        <p th:if="${deconnecte}" class="avis avis-succes" role="status">Vous êtes déconnecté.</p>
+
+        <div class="champ">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" required autofocus
+                   th:attr="aria-invalid=${erreur} ? 'true'">
+        </div>
+        <div class="champ">
+            <label for="motDePasse">Mot de passe</label>
+            <input id="motDePasse" name="motDePasse" type="password" autocomplete="current-password" required
+                   th:attr="aria-invalid=${erreur} ? 'true'">
+        </div>
+        <button type="submit" class="bouton bouton-large">Se connecter</button>
+        <a class="lien-discret" th:href="@{/}">Retour à la carte</a>
+    </form>
+</main>
+
+</body>
+</html>
