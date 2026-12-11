@@ -35,11 +35,23 @@ public final class Comparaisons {
         }
     }
 
-    /** Au dessert, le vin doit être au moins aussi doux que le plat. */
+    /**
+     * Au dessert, le vin doit être au moins aussi doux que le plat. Hors dessert, un vin doux
+     * écrase un plat salé, sauf les entrées et fromages très riches (foie gras, bleus) que la
+     * règle DOUX_FOIE_GRAS, en base, récompense.
+     */
     static final class SucreEtDessert implements CritereAccord {
         @Override
         public Optional<Raison> evaluer(ProfilVin vin, ProfilPlat plat) {
-            if (plat.sucre() < 3) return Optional.empty();
+            if (plat.sucre() < 3) {
+                boolean richeEtSale = plat.gras() >= 5
+                        && ("ENTREE".equals(plat.categorie()) || "FROMAGE".equals(plat.categorie()));
+                // −6 : un veto. Terroir commun (+2,5), règle DOUX_FOIE_GRAS (+2), puissance (+2) et
+                // acidité (+1) réunis ne doivent pas faire conseiller un Monbazillac avec un cassoulet.
+                return vin.sucre() >= 4 && !richeEtSale
+                        ? Optional.of(new Raison("Le sucre du vin écrase un plat salé.", -6))
+                        : Optional.empty();
+            }
             return vin.sucre() >= plat.sucre()
                     ? Optional.of(new Raison("Le vin est au moins aussi doux que le dessert.", 2))
                     : Optional.of(new Raison("Moins sucré que le dessert, le vin paraîtrait acide et maigre.", -3));

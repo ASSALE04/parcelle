@@ -300,6 +300,8 @@ address { font-style: normal; }
 .robe-blanc { background: #e7d18f; }
 .robe-rose { background: #e89aa5; }
 .robe-effervescent { background: #f3e7b5; }
+.robe-moelleux { background: #e2a947; }
+.robe-liquoreux { background: #c9801f; }
 .vin-nom { grid-area: nom; font-weight: 600; }
 .vin-domaine { grid-area: domaine; color: var(--texte-doux); font-size: 14px; }
 .vin-prix {

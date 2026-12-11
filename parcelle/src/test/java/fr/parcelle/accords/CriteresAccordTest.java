@@ -53,6 +53,37 @@ class CriteresAccordTest {
     }
 
     @Test
+    void un_vin_doux_n_est_jamais_conseille_avec_des_huitres() {
+        // profil du style « Blanc moelleux » : celui d'un Macvin ou d'un Muscat du Cap Corse
+        ProfilVin moelleux = new ProfilVin("MOELLEUX", 4, 4, 1, 3, List.of("miel"), null);
+        for (ProfilVin doux : List.of(moelleux, LIQUOREUX)) {
+            Evaluation e = evaluer(doux, HUITRES);
+            assertTrue(e.score() < Evaluation.SEUIL_BON, () -> doux.couleur() + " avec des huîtres : " + e);
+        }
+        ProfilPlat saumon = new ProfilPlat(5, "Saumon fumé", "ENTREE", "POISSON", "FUME", 3, 1, 3, null);
+        ProfilPlat foieGras = new ProfilPlat(6, "Foie gras mi-cuit", "ENTREE", "AUCUNE", "CRU", 5, 2, 4, null);
+        assertTrue(evaluer(moelleux, saumon).contre().stream().anyMatch(r -> r.texte().contains("plat salé")));
+        assertTrue(evaluer(LIQUOREUX, foieGras).contre().isEmpty(), "le foie gras accepte un liquoreux");
+        // même du même terroir, un vin doux reste à écarter d'un plat salé et riche
+        ProfilPlat cassoulet = new ProfilPlat(7, "Cassoulet", "PLAT", "VIANDE_BLANCHE", "MIJOTE", 5, 1, 4, "sud-ouest");
+        ProfilVin monbazillac = new ProfilVin("LIQUOREUX", 5, 4, 1, 4, List.of("miel"), "sud-ouest");
+        assertTrue(evaluer(monbazillac, cassoulet).score() < Evaluation.SEUIL_BON, () -> "cassoulet : " + evaluer(monbazillac, cassoulet));
+        // au dessert, le vin doit être au moins aussi sucré : oui pour une tarte aux fruits, non pour un fondant
+        ProfilPlat tarte = new ProfilPlat(4, "Tarte aux abricots", "DESSERT", "AUCUNE", "AUCUNE", 2, 4, 3, null);
+        assertTrue(evaluer(moelleux, tarte).score() >= Evaluation.SEUIL_BON, () -> "moelleux et tarte : " + evaluer(moelleux, tarte));
+        assertTrue(evaluer(moelleux, FONDANT).score() < Evaluation.SEUIL_BON, "moelleux moins sucré que le fondant");
+    }
+
+    @Test
+    void le_filtre_doux_regroupe_moelleux_et_liquoreux() {
+        assertTrue(Sommelier.deLaCouleur("MOELLEUX", "DOUX"));
+        assertTrue(Sommelier.deLaCouleur("LIQUOREUX", "DOUX"));
+        assertTrue(Sommelier.deLaCouleur("BLANC", null));
+        assertEquals(false, Sommelier.deLaCouleur("BLANC", "DOUX"));
+        assertEquals(false, Sommelier.deLaCouleur("MOELLEUX", "BLANC"));
+    }
+
+    @Test
     void la_puissance_du_vin_doit_suivre_celle_du_plat() {
         var corps = new Comparaisons.CorpsEtIntensite();
         assertEquals(2, corps.evaluer(new ProfilVin("ROUGE", 1, 3, 3, 5, List.of(), null), BOURGUIGNON).orElseThrow().poids());

@@ -67,8 +67,8 @@ et relancer l'application.
 .\mvnw test
 ```
 
-45 tests : 38 tests d'intégration (Spring Boot, MockMvc, et une base PostGIS jetable lancée par Testcontainers,
-d'où le besoin de Docker) et 7 tests unitaires du moteur d'accords.
+48 tests : 39 tests d'intégration (Spring Boot, MockMvc, et une base PostGIS jetable lancée par Testcontainers,
+d'où le besoin de Docker) et 9 tests unitaires du moteur d'accords.
 
 ## Ce qu'on trouve dans l'application
 

@@ -9,6 +9,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -168,6 +169,27 @@ class CarteIntegrationTest {
         // bornes saisies à l'envers : même résultat
         mvc.perform(get("/recherche").param("annee", "2019").param("prixMin", "120").param("prixMax", "50"))
                 .andExpect(content().string(containsString(attendu + "</span>")));
+    }
+
+    @Test
+    void le_filtre_doux_trouve_moelleux_et_liquoreux() throws Exception {
+        // les données de démonstration n'ont pas de vin doux : on en fait un le temps du test
+        long cuvee = jdbc.sql("SELECT min(id) FROM cuvee").query(Long.class).single();
+        String couleur = jdbc.sql("SELECT couleur FROM cuvee WHERE id = ?").param(cuvee).query(String.class).single();
+        try {
+            jdbc.sql("UPDATE cuvee SET couleur = 'LIQUOREUX' WHERE id = ?").param(cuvee).update();
+            jdbc.sql("REFRESH MATERIALIZED VIEW mv_recherche").update();
+            long attendu = jdbc.sql("SELECT count(*) FROM mv_recherche WHERE couleur IN ('MOELLEUX', 'LIQUOREUX')")
+                    .query(Long.class).single();
+            assertTrue(attendu > 0);
+            mvc.perform(get("/recherche").param("couleur", "DOUX"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString(attendu + "</span>")))
+                    .andExpect(content().string(containsString("robe robe-liquoreux")));
+        } finally {
+            jdbc.sql("UPDATE cuvee SET couleur = ? WHERE id = ?").params(couleur, cuvee).update();
+            jdbc.sql("REFRESH MATERIALIZED VIEW mv_recherche").update();
+        }
     }
 
     @Test

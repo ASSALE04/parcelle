@@ -69,7 +69,7 @@ public class Sommelier {
         Map<Long, Integer> parAppellation = new HashMap<>();
         List<VinConseille> vins = new ArrayList<>();
         dao.vinsDuCatalogue().stream()
-                .filter(v -> couleur == null || couleur.equals(v.couleur()))
+                .filter(v -> deLaCouleur(v.couleur(), couleur))
                 .filter(v -> prixMax == null || v.prixMin().compareTo(prixMax) <= 0)
                 .map(v -> new VinConseille(v, evaluer(v.profil(), plat, criteres)
                         .avec(AvisDesVisiteurs.raison(avis.get(v.cuveeId())))))
@@ -101,6 +101,13 @@ public class Sommelier {
     private static java.util.function.Predicate<StyleConseille> unParRegion() {
         Set<String> vues = new java.util.HashSet<>();
         return s -> vues.add(s.style().profil().region() != null ? s.style().profil().region() : s.style().libelle());
+    }
+
+    /** Le filtre « DOUX » retient moelleux et liquoreux ; sinon la couleur doit être exactement celle demandée. */
+    static boolean deLaCouleur(String couleurDuVin, String filtre) {
+        if (filtre == null) return true;
+        if ("DOUX".equals(filtre)) return "MOELLEUX".equals(couleurDuVin) || "LIQUOREUX".equals(couleurDuVin);
+        return filtre.equals(couleurDuVin);
     }
 
     private List<CritereAccord> criteres() {

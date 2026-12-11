@@ -46,7 +46,7 @@ public class AccordsController {
     /** Cookie du jeton anonyme qui identifie le navigateur d'un votant. */
     static final String VOTANT = "parcelle_votant";
 
-    private static final Set<String> COULEURS = Set.of("ROUGE", "BLANC", "ROSE");
+    private static final Set<String> COULEURS = Set.of("ROUGE", "BLANC", "ROSE", "DOUX");
     private static final Map<String, String> CATEGORIES = new LinkedHashMap<>();
 
     static {

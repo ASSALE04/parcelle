@@ -55,6 +55,7 @@ telecharger.ps1  →  GDAL (ogr2ogr)  →  transformer.sql  →  generaliser.sql
   - les **terroirs** (à partir des lieux-dits) ;
   - la **part** de chaque parcelle dans chaque aire.
 - **`generaliser.sql`** fait de la généralisation cartographique : il redessine les contours affichés sur une grille. La carte de France passe de **15 Mo à 276 Ko**. Les calculs, eux, utilisent toujours le tracé INAO exact.
+- **`generer_commerce.sql`** invente les domaines et les prix, pas les vins : chaque cuvée prend une couleur que son appellation produit vraiment. La catégorie INAO repère les vins doux naturels et de liqueur (moelleux), les liquoreux (tries successives) et les effervescents ; des règles sur le nom couvrent le reste (Chablis blanc, Tavel rosé, Pauillac rouge). Les appellations phares (Chablis, Sancerre, Sauternes…) sont toujours présentes, et le script ne touche pas aux comptes.
 - Le tout se relance avec une seule commande (`.\donnees\importer.ps1`), en environ 10 minutes.
 
 ### Une recherche en une condition indexée
@@ -127,7 +128,7 @@ Les fichiers sont dans `conception/uml/`, au format PlantUML, et décrivent le c
 
 ## 7. Qualité
 
-- **38 tests d'intégration et 7 tests unitaires du moteur d'accords** (Spring Boot, MockMvc, Testcontainers avec une vraie base PostGIS). Ils couvrent la navigation, les fragments HTMX, la restauration de l'historique, les fiches, le GeoJSON, le 404, la recherche, les accords, les avis et l'administration (connexion, règles d'accord, CSRF, validation, verrou optimiste, règles d'assemblage, en-têtes de cache).
+- **39 tests d'intégration et 9 tests unitaires du moteur d'accords** (Spring Boot, MockMvc, Testcontainers avec une vraie base PostGIS). Ils couvrent la navigation, les fragments HTMX, la restauration de l'historique, les fiches, le GeoJSON, le 404, la recherche (dont le filtre « Doux »), les accords (jamais de vin doux avec un plat salé, sauf foie gras et bleus), les avis et l'administration (connexion, règles d'accord, CSRF, validation, verrou optimiste, règles d'assemblage, en-têtes de cache).
 - **15 tests de contraintes SQL**, joués dans une transaction annulée à la fin.
 - Les fichiers statiques sont versionnés par empreinte de contenu, donc mis en cache un an sans jamais servir une version périmée.
 

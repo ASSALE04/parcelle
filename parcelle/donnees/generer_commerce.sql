@@ -14,7 +14,16 @@ SET client_min_messages = warning;
 BEGIN;
 SELECT setseed(0.20261209);
 
-TRUNCATE domaine RESTART IDENTITY CASCADE;
+-- On vide les données commerciales, pas les comptes : un TRUNCATE domaine CASCADE
+-- emporterait aussi « utilisateur » (clé vers le domaine géré), donc le compte administrateur.
+DELETE FROM profil_sensoriel WHERE cuvee_id IS NOT NULL;     -- les profils d'appellation restent
+TRUNCATE avis_accord, favori, media, classement, observation_prix, millesime,
+         composition_cuvee, exploitation RESTART IDENTITY;
+DELETE FROM cuvee;
+UPDATE utilisateur SET domaine_id = NULL WHERE domaine_id IS NOT NULL;
+DELETE FROM domaine;
+SELECT setval(pg_get_serial_sequence('cuvee', 'id'), 1, false),
+       setval(pg_get_serial_sequence('domaine', 'id'), 1, false);
 
 -- ---------------------------------------------------------------------
 -- Générateur de noms
@@ -148,6 +157,81 @@ WHERE a.type IN ('COMMUNALE','SOUS_REGIONALE','GRAND_CRU')
   AND NOT EXISTS (SELECT 1 FROM cuvee c WHERE c.appellation_id = a.id)   -- déjà servies par l'étape 2
 ORDER BY a.id;
 
+-- Couleurs qu'une appellation peut produire. Le domaine est fictif, le vin ne doit pas l'être :
+-- pas de Muscat du Cap Corse rouge ni de Pauillac blanc.
+--   • la catégorie INAO (fichier des aires) dit si le vin est doux naturel, de liqueur,
+--     liquoreux (« triées successives »), effervescent ou tranquille ;
+--   • pour les vins tranquilles, la couleur vient des cahiers des charges, résumés ici par des
+--     règles sur le nom ; ailleurs, les couleurs usuelles de la région.
+-- Un tableau vide écarte l'appellation (vins doux rouges, faute de style « rouge doux »).
+-- Les doublons dans un tableau pondèrent le tirage.
+CREATE TEMP TABLE categorie_inao AS
+SELECT DISTINCT ON (id_denom) id_denom::text AS code_inao, categorie
+FROM import.inao_aoc ORDER BY id_denom;
+
+CREATE FUNCTION pg_temp.couleurs(nom text, categorie text, region text) RETURNS text[]
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT (CASE
+        WHEN categorie IS NULL OR categorie NOT ILIKE '%vin%'                    THEN '{}'
+        -- vins doux naturels et vins de liqueur : les muscats sont blancs ; Banyuls, Rivesaltes… rouges ou ambrés
+        WHEN (categorie ILIKE '%doux naturel%' OR categorie ILIKE '%vin de liqueur%')
+             AND categorie NOT ILIKE '%tranquille%'
+            THEN CASE WHEN n ~ '^muscat' OR categorie NOT ILIKE '%doux naturel%' THEN '{MOELLEUX}' ELSE '{}' END
+        WHEN n ~ '^muscat'                                                       THEN '{MOELLEUX}'
+        -- liquoreux : pourriture noble, récolte par tries successives
+        WHEN categorie ILIKE '%triees successives%' AND categorie NOT ILIKE '%tranquille%' THEN '{LIQUOREUX}'
+        WHEN n ~ '^(monbazillac|saussignac|haut-montravel)'                       THEN '{LIQUOREUX}'
+        WHEN n ~ '^(jurancon sec)'                                                THEN '{BLANC}'
+        WHEN n ~ '^(jurancon|rosette|cotes de montravel|anjou-coteaux de la loire|coteaux de saumur)' THEN '{MOELLEUX}'
+        -- effervescents seuls (crémants, méthode ancestrale)
+        WHEN categorie ILIKE '%mousseux%' AND categorie NOT ILIKE '%tranquille%' THEN '{EFFERVESCENT}'
+        -- tranquilles : blancs
+        WHEN n ~ ('^(chablis|petit chablis|pouilly-fu|pouilly-loche|pouilly-vinzelles|pouilly-sur-loire|saint-veran|vire-clesse'
+               || '|montagny|bouzeron|bourgogne aligote|condrieu|chateau-grillet|savennieres|coulee de serrant|jasnieres'
+               || '|vouvray|montlouis|muscadet|picpoul|entre-deux-mers|alsace|saint-peray|seyssel|crepy|roussette'
+               || '|chateau-chalon|l.etoile|quincy|pacherenc|clairette|corton-charlemagne|charlemagne|meursault'
+               || '|puligny|chevalier-montrachet|batard-montrachet|bienvenues|criots|montrachet)')
+            THEN '{BLANC}'
+        -- tranquilles : rosés
+        WHEN n ~ '^(tavel|rose de loire|rose d.anjou|cabernet d.anjou|cabernet de saumur|touraine noble joue|rose des riceys)'
+            THEN '{ROSE}'
+        -- tranquilles : rouges
+        WHEN n ~ ('^(pauillac|margaux|saint-julien|saint-estephe|listrac|moulis|pomerol|lalande|medoc|haut-medoc'
+               || '|fronsac|canon fronsac|cote rotie|cornas|cahors|madiran|irancy|brouilly|cote de brouilly|fleurie'
+               || '|morgon|chenas|julienas|moulin-a-vent|regnie|chiroubles|saint-amour|gevrey|chambolle|morey'
+               || '|vosne|nuits-saint-georges|fixin|pommard|volnay|bourgueil|saint-nicolas|saumur-champigny|pecharmant'
+               || '|cote de nuits-villages|maury)')
+             OR n ~ 'saint-emilion'
+            THEN '{ROUGE}'
+        WHEN n ~ '^gigondas'                                                      THEN '{ROUGE,ROUGE,ROSE}'
+        WHEN n ~ '^(hermitage|crozes-hermitage|saint-joseph|chateauneuf-du-pape)' THEN '{ROUGE,ROUGE,BLANC}'
+        WHEN n ~ '^(sancerre|menetou-salon|reuilly)'                              THEN '{BLANC,BLANC,ROUGE,ROSE}'
+        -- ailleurs : les couleurs usuelles de la région
+        WHEN region = 'Provence'                                                  THEN '{ROSE,ROSE,ROUGE,BLANC}'
+        WHEN region IN ('Corse', 'Languedoc-Roussillon', 'Vallée du Rhône')       THEN '{ROUGE,ROUGE,ROSE,BLANC}'
+        WHEN region IN ('Alsace', 'Savoie et Bugey', 'Jura')                      THEN '{BLANC,BLANC,ROUGE}'
+        ELSE '{ROUGE,ROUGE,BLANC}'
+    END)::text[]
+    FROM (SELECT normaliser(nom) AS n) x
+$$;
+
+ALTER TABLE appellation_region ADD COLUMN couleurs text[];
+UPDATE appellation_region ar
+SET couleurs = pg_temp.couleurs(ar.nom, ci.categorie, ar.region)
+FROM appellation a LEFT JOIN categorie_inao ci ON ci.code_inao = a.code_inao
+WHERE a.id = ar.appellation_id;
+DELETE FROM appellation_region WHERE couleurs IS NULL OR cardinality(couleurs) = 0;
+
+-- Appellations que tout amateur cherchera : toujours présentes au catalogue
+CREATE TEMP TABLE appellation_phare (nom text PRIMARY KEY);
+INSERT INTO appellation_phare VALUES
+ ('Chablis'), ('Sancerre'), ('Pouilly-Fumé'), ('Vouvray'), ('Muscadet Sèvre et Maine'), ('Chinon'),
+ ('Coteaux du Layon'), ('Sauternes'), ('Margaux'), ('Pomerol'), ('Saint-Emilion grand cru'),
+ ('Pessac-Léognan'), ('Meursault'), ('Pouilly-Fuissé'), ('Morgon'), ('Fleurie'), ('Côte Rôtie'),
+ ('Condrieu'), ('Hermitage'), ('Crozes-Hermitage'), ('Châteauneuf-du-Pape'), ('Gigondas'), ('Tavel'),
+ ('Bandol'), ('Côtes de Provence'), ('Cahors'), ('Madiran'), ('Jurançon'),
+ ('Muscat de Beaumes-de-Venise'), ('Muscat du Cap Corse'), ('Macvin du Jura'), ('Patrimonio');
+
 -- Jusqu'à 5 domaines par région, chacun installé dans une commune réelle de son appellation principale
 CREATE TEMP TABLE domaine_autre AS
 SELECT x.*, pg_temp.nom_famille((3000 + x.rang * 37 + length(x.region) * 101)::int) AS famille
@@ -159,7 +243,7 @@ FROM (
              ORDER BY i.insee IS NULL, i.insee LIMIT 1) AS nomcom
     FROM appellation_region ar JOIN appellation a ON a.id = ar.appellation_id
 ) x
-WHERE x.rang <= 5;
+WHERE x.rang <= 5 OR x.nom IN (SELECT nom FROM appellation_phare);
 
 INSERT INTO domaine (nom, slug, code_postal, commune)
 SELECT CASE WHEN region IN ('Bordeaux','Sud-Ouest') THEN 'Château ' ELSE 'Domaine ' END || famille,
@@ -172,14 +256,14 @@ ON CONFLICT (slug) DO NOTHING;
 -- 1 à 3 cuvées : l'appellation principale + d'autres de la même région
 INSERT INTO cuvee (domaine_id, appellation_id, nom, couleur)
 SELECT d.id, ar.appellation_id, ar.nom,
-       (ARRAY['ROUGE','ROUGE','BLANC','ROSE'])[1 + (abs(hashtext(ar.nom || d.slug)) % 4)]
+       ar.couleurs[1 + (abs(hashtext(ar.nom || d.slug)) % cardinality(ar.couleurs))]
 FROM domaine_autre da
 JOIN domaine d ON d.slug = pg_temp.slug(da.famille || '-' || da.insee)
 JOIN LATERAL (
-    SELECT da.appellation_id, da.nom
+    SELECT da.appellation_id, da.nom, da.couleurs
     UNION
-    SELECT autres.appellation_id, autres.nom
-    FROM (SELECT ar.appellation_id, ar.nom,
+    SELECT autres.appellation_id, autres.nom, autres.couleurs
+    FROM (SELECT ar.appellation_id, ar.nom, ar.couleurs,
                  row_number() OVER (ORDER BY abs(hashtext(ar.nom || d.slug))) AS rn
           FROM appellation_region ar
           WHERE ar.region = da.region AND ar.appellation_id <> da.appellation_id) autres

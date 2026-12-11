@@ -48,8 +48,8 @@ public class RechercheDao {
             params.put("prixMax", c.prixMax());
         }
         if (c.couleur() != null) {
-            conditions.add("couleur = :couleur");
-            params.put("couleur", c.couleur());
+            conditions.add("couleur IN (:couleurs)");
+            params.put("couleurs", c.couleurs());
         }
         if (!c.zones().isEmpty()) {
             // le périmètre : un vin y est s'il appartient à l'une des zones choisies (ou à l'une de leurs sous-zones)

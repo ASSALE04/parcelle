@@ -31,6 +31,15 @@ public record Criteres(String texte, Integer annee, BigDecimal prixMin, BigDecim
         }
     }
 
+    /** Valeur du filtre qui regroupe les vins sucrés : moelleux et liquoreux. */
+    public static final String DOUX = "DOUX";
+
+    /** Les couleurs en base que désigne le filtre : « DOUX » en recouvre deux. */
+    public List<String> couleurs() {
+        if (couleur == null) return List.of();
+        return DOUX.equals(couleur) ? List.of("MOELLEUX", "LIQUOREUX") : List.of(couleur);
+    }
+
     /** Remet les critères en forme : espaces superflus, bornes de prix inversées, nombre borné. */
     public Criteres {
         texte = texte == null || texte.isBlank() ? null : texte.strip();
