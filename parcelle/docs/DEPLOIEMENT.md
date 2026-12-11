@@ -20,6 +20,8 @@ brutes d'import, les comptes et les avis des visiteurs.
 2. Render lit `render.yaml` et annonce une base `parcelle-db` et un service web `parcelle`.
 3. Il demande la valeur de **`PARCELLE_ADMIN_MOT_DE_PASSE`** : le mot de passe du compte administrateur en ligne.
    Choisissez-en un vrai, différent de celui du poste de développement. Render ne le redemandera plus.
+   Vous pouvez aussi laisser le champ vide : le site tire alors un mot de passe au hasard à son démarrage et
+   l'écrit une seule fois dans ses journaux (voir l'étape 3).
 4. **Apply**. La base est créée, puis le site est compilé et démarré (5 à 10 minutes la première fois).
 
 Le site démarre alors sur une base vide : Flyway crée les tables, sans données. C'est attendu.
@@ -29,32 +31,51 @@ Le site démarre alors sur une base vide : Flyway crée les tables, sans donnée
 La base n'accepte aucune connexion venue d'Internet (`ipAllowList: []`). On l'ouvre à votre seule adresse
 le temps de la copie :
 
-1. Render → base `parcelle-db` → **Networking** → **Access Control** : ajouter votre adresse IP.
-2. Sur la même page, **Connections** → copier l'**External Database URL**.
-3. Créer le fichier `parcelle/.env.production` (ignoré par Git) avec une seule ligne :
+1. Relever votre adresse IP publique. Certaines connexions (box, partage de connexion) sortent par plusieurs
+   adresses qui alternent : interrogez-la plusieurs fois pour les avoir toutes.
+   ```powershell
+   1..10 | ForEach-Object { Invoke-RestMethod https://api.ipify.org } | Sort-Object -Unique
+   ```
+2. Render → base `parcelle-db` → page **Info** → rubrique **PostgreSQL Inbound IP Rules** : **Add source** pour
+   chaque adresse, sous la forme `1.2.3.4/32`, puis **Save**.
+3. Sur la même page, rubrique **Connections** : copier l'**External Database URL** (bouton **Copy**).
+4. Créer le fichier `parcelle/.env.production` (ignoré par Git) avec une seule ligne :
    ```
    PARCELLE_BASE_CIBLE=l-adresse-copiée
    ```
-4. Depuis le dossier `parcelle` :
+5. Depuis le dossier `parcelle` :
    ```powershell
    .\donnees\publier.ps1
    ```
    Le script vérifie la base cible, remplace les tables vides créées par le site, exporte la base locale et
-   l'importe (quelques minutes : la base gratuite est petite). Il refuse d'écraser une base qui contient déjà
-   des domaines.
-5. Retirer votre adresse IP de l'Access Control.
+   l'envoie (une dizaine de minutes), puis compare la copie à l'original : nombre de lignes de chaque table et
+   empreinte de toutes les géométries. Il refuse d'écraser une base qui contient déjà des domaines.
+
+   La base gratuite est petite (environ 256 Mo de mémoire) et coupe parfois la connexion : le script envoie
+   les données par petits paquets, et **si la copie s'arrête, il suffit de le relancer** : il reprend là où il
+   s'était arrêté. Pendant la copie, il retire les contrôles `st_isvalid` des géométries : valider l'aire du
+   Languedoc (14 Mo) suffit à faire redémarrer la base. Il les remet à la fin pour les écritures suivantes,
+   sans revalider les lignes copiées, qui les ont déjà passés dans la base locale.
+6. Retirer vos adresses des **PostgreSQL Inbound IP Rules** (icône corbeille, puis **Save**). Pour la dernière,
+   Render demande de taper une phrase de confirmation (« block all internet traffic to PostgreSQL ») : c'est
+   l'état voulu, le site joint la base par le réseau interne de Render.
+7. Supprimer `parcelle/.env.production` : il contient le mot de passe de la base.
 
 ## 3. Redémarrer et vérifier
 
-1. Render → service `parcelle` → **Manual Deploy** → **Deploy latest commit**. Au démarrage, le site recrée le
-   compte administrateur (la copie n'emporte aucun compte).
+1. Render → service `parcelle` → **Manual Deploy** → **Restart service** (pas besoin de recompiler). Au
+   démarrage, le site recrée le compte administrateur : la copie n'emporte aucun compte.
 2. Ouvrir l'adresse en `onrender.com` du service : la carte, la recherche, les accords.
-3. `/connexion` avec `admin@parcelle.local` et le mot de passe choisi à l'étape 1.
+3. `/connexion` avec `admin@parcelle.local` et le mot de passe choisi à l'étape 1. Si le champ était resté vide :
+   service `parcelle` → **Logs**, chercher « mot de passe » et prendre la ligne **la plus récente**. Celle du
+   tout premier démarrage, avant la copie, correspond à un compte que la copie a effacé.
 
 ## Ensuite
 
-- **Mises à jour** : chaque `git push` sur `main` redéploie le site. Les nouvelles migrations Flyway
-  s'appliquent au démarrage.
+- **Mises à jour** : si le Blueprint est relié au dépôt par l'application GitHub de Render, chaque `git push`
+  sur `main` redéploie le site. S'il a été créé depuis l'adresse publique du dépôt (**Public Git Repository**),
+  il ne l'est pas : service `parcelle` → **Manual Deploy** → **Deploy latest commit**. Les nouvelles
+  migrations Flyway s'appliquent au démarrage.
 - **Données saisies en ligne** (domaines, cuvées, avis) : elles n'existent que dans la base en ligne, et la
   base locale n'existe que sur votre machine. Le script ne copie que vers une base vide.
 
@@ -64,6 +85,7 @@ le temps de la copie :
 |---|---|
 | Service web | Mis en veille après 15 minutes sans visite ; la visite suivante attend environ une minute. |
 | Base | 1 Go (Parcelle en occupe environ 300 Mo), aucune sauvegarde, une seule base gratuite par compte. |
+| Base | Environ 256 Mo de mémoire : une requête trop gourmande la fait redémarrer (une à deux minutes). |
 | Base | **Expire 30 jours après sa création**, puis 14 jours de grâce avant suppression. |
 
 À l'expiration, trois issues :
