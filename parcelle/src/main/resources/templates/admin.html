@@ -308,8 +308,8 @@
                         <div class="segments">
                             <label th:each="c : ${ {'ROUGE','BLANC','ROSE','EFFERVESCENT','MOELLEUX','LIQUOREUX'} }">
                                 <input type="radio" name="couleur" th:value="${c}" th:checked="${f.couleur == c}">
-                                <span><i class="robe" th:classappend="${'robe-' + #strings.toLowerCase(c)}"></i><span
-                                        th:text="${c == 'ROSE'} ? 'Rosé' : (${c == 'EFFERVESCENT'} ? 'Effervescent' : ${#strings.capitalize(#strings.toLowerCase(c))})">Rouge</span></span>
+                                <span><i class="robe" th:classappend="${'robe-' + #strings.toLowerCase(c)}"></i><th:block
+                                        th:text="${c == 'ROSE'} ? 'Rosé' : (${c == 'EFFERVESCENT'} ? 'Effervescent' : ${#strings.capitalize(#strings.toLowerCase(c))})">Rouge</th:block></span>
                             </label>
                         </div>
                     </fieldset>

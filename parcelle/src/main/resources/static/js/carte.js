@@ -54,12 +54,23 @@ import * as maplibregl from "/webjars/maplibre-gl/dist/maplibre-gl.mjs";
     let selection = null;
 
     /** Marges laissées libres par le panneau (à droite sur grand écran, en bas sur mobile). */
+    // Marges du cadrage : la carte se cale dans la partie que le panneau ne couvre pas.
+    // Bornées pour qu'il reste toujours de la carte visible : sinon, dans une fenêtre étroite,
+    // MapLibre refuse le cadrage (« Map cannot fit within canvas ») et la carte reste vide.
     function marges() {
+        const VISIBLE_MIN = 160;   // ici et non au niveau du module : marges() sert dès la création de la carte
         const cadre = document.querySelector('.cadre-panneau');
-        if (PETIT_ECRAN.matches) {
-            return { top: 32, left: 24, right: 24, bottom: (cadre ? cadre.offsetHeight : 0) + 24 };
-        }
-        return { top: 40, left: 72, bottom: 40, right: (cadre ? cadre.offsetWidth : 440) + 56 };
+        const conteneur = document.getElementById('carte');
+        const largeur = conteneur ? conteneur.clientWidth : window.innerWidth;
+        const hauteur = conteneur ? conteneur.clientHeight : window.innerHeight;
+        const m = PETIT_ECRAN.matches
+            ? { top: 32, left: 24, right: 24, bottom: (cadre ? cadre.offsetHeight : 0) + 24 }
+            : { top: 40, left: 72, bottom: 40, right: (cadre ? cadre.offsetWidth : 440) + 56 };
+        m.right = Math.max(0, Math.min(m.right, largeur - m.left - VISIBLE_MIN));
+        m.bottom = Math.max(0, Math.min(m.bottom, hauteur - m.top - VISIBLE_MIN));
+        if (largeur - m.left - m.right < VISIBLE_MIN) m.left = 0;
+        if (hauteur - m.top - m.bottom < VISIBLE_MIN) m.top = 0;
+        return m;
     }
 
     function marquer(source, id, etat = 'survol') {

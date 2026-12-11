@@ -763,8 +763,8 @@ button.bouton:not(.bouton-second):not(.bouton-danger) { border: 0; }
 .chiffres-quatre { grid-template-columns: repeat(2, 1fr); }
 .chiffres-quatre dd { font-size: 24px; }
 .aide .pictogramme { width: 18px; height: 18px; vertical-align: -3px; color: var(--or); margin-right: 4px; }
-.barre-actions { display: flex; gap: var(--e3); align-items: center; margin-top: var(--e5); }
-.barre-actions .filtre { flex: 1; margin: 0; }
+.barre-actions { display: flex; flex-wrap: wrap; gap: var(--e3); align-items: center; margin-top: var(--e5); }
+.barre-actions .filtre { flex: 1 1 100%; margin: 0; }   /* le filtre sur toute la largeur, les deux boutons dessous : rien ne déborde */
 .barre-actions .bouton { width: auto; margin: 0; white-space: nowrap; }
 
 /* Listes de l'administration : une ligne = un lien (ou un objet + son bouton) */
