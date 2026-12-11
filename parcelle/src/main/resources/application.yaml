@@ -3,10 +3,11 @@ spring:
     name: parcelle
   profiles:
     default: dev
+  # En local : la base du compose.yaml. En ligne (Render) : les variables DB_* fournies par l'hébergeur.
   datasource:
-    url: jdbc:postgresql://localhost:5432/parcelle
-    username: parcelle
-    password: parcelle_dev
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:parcelle}
+    username: ${DB_USER:parcelle}
+    password: ${DB_PASSWORD:parcelle_dev}
   flyway:
     locations: classpath:db/migration
   web:
@@ -16,7 +17,9 @@ spring:
       add-mappings: false
 
 server:
-  port: 8080
+  port: ${PORT:8080}               # Render impose son port par la variable PORT
+  # Derrière le proxy de l'hébergeur : en-têtes X-Forwarded-* pris en compte (HTTPS, adresse réelle)
+  forward-headers-strategy: framework
 
 management:
   endpoints:

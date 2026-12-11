@@ -142,6 +142,9 @@ docker compose up -d          # PostgreSQL + PostGIS
 
 Pour les tests : `.\mvnw test` (Docker doit être lancé). Compte administrateur : voir `README.md`.
 
+Mise en ligne : image Docker (`Dockerfile`) et Blueprint Render (`render.yaml`, service web + base PostGIS) ;
+`donnees\publier.ps1` copie la base locale vers la base en ligne. Pas à pas : `docs/DEPLOIEMENT.md`.
+
 ## 9. Limites connues
 
 - **Champagne absente** : elle ne figure pas dans le fichier INAO.

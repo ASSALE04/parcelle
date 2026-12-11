@@ -61,6 +61,12 @@ $env:PARCELLE_ADMIN_MOT_DE_PASSE = "un-mot-de-passe-a-vous"; .\lancer.cmd
 Le compte est créé une seule fois. Mot de passe perdu : supprimer la ligne de la table `utilisateur`
 et relancer l'application.
 
+## Mise en ligne
+
+Le site se déploie sur Render : image Docker ([`Dockerfile`](Dockerfile)), service web et base PostGIS décrits
+dans [`render.yaml`](../render.yaml), copie des données par `donnees\publier.ps1`.
+Pas à pas et limites de l'offre gratuite : [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
+
 ## Tests
 
 ```powershell

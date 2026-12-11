@@ -1,0 +1,35 @@
+# Render « Blueprint » : décrit le site et sa base ; Render crée les deux depuis ce fichier.
+# Mode d'emploi : parcelle/docs/DEPLOIEMENT.md
+
+databases:
+  - name: parcelle-db
+    databaseName: parcelle
+    user: parcelle
+    plan: free                 # gratuit : 1 Go ; voir la doc pour sa durée de vie
+    region: frankfurt
+    postgresMajorVersion: "17" # même version qu'en développement (postgis/postgis:17-3.5)
+    ipAllowList: []            # pas d'accès depuis Internet par défaut ; ouvert le temps de l'import
+
+services:
+  - type: web
+    name: parcelle
+    runtime: docker
+    rootDir: parcelle
+    dockerfilePath: ./Dockerfile
+    plan: free                 # gratuit : mis en veille après 15 min sans visite
+    region: frankfurt
+    healthCheckPath: /actuator/health
+    autoDeploy: true           # redéploie à chaque push sur main
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: parcelle-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: parcelle-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: parcelle-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: parcelle-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: parcelle-db, property: password }
+      - key: PARCELLE_ADMIN_MOT_DE_PASSE
+        sync: false            # saisi par vous dans le tableau de bord Render, jamais écrit ici

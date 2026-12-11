@@ -1,0 +1,7 @@
+target/
+donnees/
+docs/
+.env*
+*.log
+.idea/
+.vscode/
